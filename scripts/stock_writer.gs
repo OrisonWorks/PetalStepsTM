@@ -1792,22 +1792,39 @@ function sendRollup_(ss, fromDay, toDay, subject) {
 
 function pettyCashDigest_(ss, fromDay, toDay) {
   ensurePettyCashSheets_(ss);
-  const rows = sheetRows_(ss, "PETTY_CASH").filter((r) => {
-    const date = String(r.date || "").slice(0, 10);
+  const rows = sheetRows_(ss, "PETTY_CASH");
+  const inRange = (value) => {
+    const date = String(value || "").slice(0, 10);
     return date >= fromDay && date <= toDay;
-  });
-  const paid = rows.filter((r) => ["paid", "reconciled"].includes(String(r.status)));
-  const pending = rows.filter((r) => ["submitted", "approved"].includes(String(r.status)));
+  };
+  const paid = rows.filter((r) =>
+    ["paid", "reconciled"].includes(String(r.status)) &&
+    inRange(r.paid_ts || r.date)
+  );
+  const pending = rows.filter((r) =>
+    ["submitted", "approved"].includes(String(r.status)) && inRange(r.date)
+  );
   const sum = (items, type) => items
     .filter((r) => String(r.type) === type)
     .reduce((total, r) => total + (Number(r.amount) || 0), 0);
   const total = (items) => items.reduce((total, r) => total + (Number(r.amount) || 0), 0);
+  const byCategory = {};
+  paid.filter((r) => String(r.type) === "expense").forEach((r) => {
+    const category = String(r.category || "Uncategorised");
+    byCategory[category] = (byCategory[category] || 0) + (Number(r.amount) || 0);
+  });
+  const categoryLines = Object.keys(byCategory).sort().map(
+    (category) => "  " + category + " K" + byCategory[category].toLocaleString()
+  );
+  const adjustments = sum(paid, "adjustment");
   return [
     "Petty cash (paid/reconciled): " + paid.length + " entries, net K" +
-      (sum(paid, "top_up") + sum(paid, "return") - sum(paid, "expense") - sum(paid, "adjustment")).toLocaleString(),
+      (sum(paid, "top_up") + sum(paid, "return") - sum(paid, "expense")).toLocaleString(),
     "  Expenses K" + sum(paid, "expense").toLocaleString() +
       " · top-ups K" + sum(paid, "top_up").toLocaleString() +
       " · returns K" + sum(paid, "return").toLocaleString(),
+    "  Expenses by category:" + (categoryLines.length ? "\n" + categoryLines.join("\n") : " (none)"),
+    "  Adjustments excluded from cash net: K" + adjustments.toLocaleString(),
     "Petty cash pending: " + pending.length + " entries, K" + total(pending).toLocaleString(),
   ].join("\n");
 }
