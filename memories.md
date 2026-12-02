@@ -298,6 +298,7 @@ Living record of what has been built and how the pieces fit together. **Update t
 - Receipt-number validation treats numeric receipt values with or without leading zeros (for example, `040` and `40`) as the same physical receipt while preserving the entered display value.
 - Petty Cash is an Admin module for audited expenses, top-ups, returns, adjustments, receipt photos, approval/payment states, and cash-count reconciliation; it supplements rather than replaces the physical cashbook.
 - Daily, weekly, and monthly digest emails include petty-cash paid/reconciled totals and pending-entry totals for the configured recipients.
+- Admin → Records is the unified searchable records hub; exports are available as CSV, Excel-compatible `.xls`, and PDF while source-of-truth records remain in the connected Google Sheet.
 
 ### 2026-10-27 — Sheet inventory + admin foundation (PRs #1–#7)
 
