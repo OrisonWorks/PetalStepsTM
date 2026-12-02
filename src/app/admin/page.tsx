@@ -12,6 +12,7 @@ import { Pager, usePager } from "@/components/Pager";
 import { CompliancePanel } from "@/components/CompliancePanel";
 import { DigestPanel } from "@/components/DigestPanel";
 import { PettyCashPanel } from "@/components/PettyCashPanel";
+import { RecordsPanel } from "@/components/RecordsPanel";
 
 const CATEGORIES = ["matte", "glossy", "statement", "red-bottom"] as const;
 
@@ -2280,7 +2281,7 @@ export default function AdminPage() {
   const [editDirty, setEditDirty] = useState(false);
   const [stockFilter, setStockFilter] = useState<"all" | "low" | "out" | "hidden" | "matte" | "glossy" | "statement" | "red-bottom">("all");
   const [stockSearch, setStockSearch] = useState("");
-  const [view, setView] = useState<"dashboard" | "stock" | "analytics" | "reports" | "compliance" | "petty-cash" | "digest" | "add" | "list" | "newsletter" | "leads" | "activity">("dashboard");
+  const [view, setView] = useState<"dashboard" | "stock" | "analytics" | "reports" | "records" | "compliance" | "petty-cash" | "digest" | "add" | "list" | "newsletter" | "leads" | "activity">("dashboard");
   const analytics = useAnalytics();
 
   const loadProducts = useCallback(async () => {
@@ -2504,7 +2505,7 @@ export default function AdminPage() {
         </button>
       </div>
       <nav className="mt-4 flex flex-wrap gap-2">
-        {(["dashboard", "stock", "analytics", "add", "reports", "compliance", "petty-cash", "digest", "list", "newsletter", "leads", "activity"] as const).map((v) => (
+        {(["dashboard", "stock", "analytics", "add", "reports", "records", "compliance", "petty-cash", "digest", "list", "newsletter", "leads", "activity"] as const).map((v) => (
           <button
             key={v}
             onClick={() => goView(v)}
@@ -2543,6 +2544,7 @@ export default function AdminPage() {
         </div>
       )}
       {view === "reports" && <div className="mt-6"><ReportsPanel products={products} /></div>}
+      {view === "records" && <div className="mt-6"><RecordsPanel /></div>}
       {view === "compliance" && <div className="mt-6"><CompliancePanel /></div>}
       {view === "petty-cash" && <div className="mt-6"><PettyCashPanel /></div>}
       {view === "digest" && <div className="mt-6"><DigestPanel /></div>}
