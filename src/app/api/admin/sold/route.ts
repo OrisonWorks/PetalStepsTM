@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { revalidateTag } from "next/cache";
 import { ADMIN_COOKIE, cookieAuthed } from "@/lib/admin-auth";
+import { text } from "@/lib/validation";
 
 export async function POST(req: Request) {
   const store = await cookies();
@@ -14,9 +15,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Stock writer not configured" }, { status: 503 });
   }
   const { sku, size, delta, set, action, undo, undoAction, targetTs, targetNote, receiptNo } = await req.json().catch(() => ({}));
-  const sizeNum = parseInt(size, 10);
-  if (typeof sku !== "string" || !sku || !sizeNum) {
-    return NextResponse.json({ ok: false, error: "sku and size required" }, { status: 400 });
+  const sizeNum = Number(size);
+  if (!text(sku, 80, true) || !Number.isInteger(sizeNum) || sizeNum < 35 || sizeNum > 45) {
+    return NextResponse.json({ ok: false, error: "sku and a valid EU size (35–45) are required" }, { status: 400 });
+  }
+  const allowedAction = action === "remove" || action === "voidSale" || action === "restoreSale" ? action : undefined;
+  if (action && !allowedAction) return NextResponse.json({ ok: false, error: "unsupported stock action" }, { status: 400 });
+  if (["voidSale", "restoreSale"].includes(action) && (!text(targetTs, 80, true) || !text(targetNote, 500, true))) {
+    return NextResponse.json({ ok: false, error: "target sale details are required" }, { status: 400 });
   }
   try {
     const res = await fetch(url, {
@@ -28,7 +34,7 @@ export async function POST(req: Request) {
         size: sizeNum,
         delta,
         set,
-        action: action === "remove" || action === "voidSale" || action === "restoreSale" ? action : undefined,
+        action: allowedAction,
         targetTs: action === "voidSale" || action === "restoreSale" ? targetTs : undefined,
         targetNote: action === "voidSale" || action === "restoreSale" ? targetNote : undefined,
         undo: undo === true,

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { ADMIN_COOKIE, cookieAuthed } from "@/lib/admin-auth";
+import { dateNotFuture, isoDate } from "@/lib/validation";
 
 // Reads the LOG tab via the Apps Script doGet endpoint and returns rows for
 // the admin reports section. `day` (YYYY-MM-DD) filters server-side.
@@ -17,6 +18,12 @@ export async function GET(req: Request) {
   const sp = new URL(req.url).searchParams;
   const day = sp.get("day") || "";
   const period = sp.get("period") || "day";
+  if (day && (!isoDate(day) || !dateNotFuture(day))) {
+    return NextResponse.json({ ok: false, error: "report date must be real and cannot be in the future" }, { status: 400 });
+  }
+  if (!["day", "week", "month"].includes(period)) {
+    return NextResponse.json({ ok: false, error: "unsupported report period" }, { status: 400 });
+  }
 
   // Range bounds for week/month periods — computed here so the writer's
   // `day` filter isn't needed; we pull a wider window and filter locally.

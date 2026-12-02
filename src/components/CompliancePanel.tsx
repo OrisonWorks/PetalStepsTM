@@ -30,6 +30,7 @@ const previousPeriod = () => {
   d.setMonth(d.getMonth() - 1);
   return d.toISOString().slice(0, 7);
 };
+const today = () => new Date().toISOString().slice(0, 10);
 
 export function CompliancePanel() {
   const { ask, dialog } = useConfirm();
@@ -316,7 +317,7 @@ export function CompliancePanel() {
     <>
       <section className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
-        <div><label className="text-xs font-semibold text-stone-500">Filing period</label><input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className={fieldCls} /></div>
+        <div><label className="text-xs font-semibold text-stone-500">Filing period</label><input max={new Date().toISOString().slice(0, 7)} type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className={fieldCls} /></div>
         <button onClick={() => void load()} className="rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-700">Refresh</button>
         <button onClick={() => void syncReceipts()} className="rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-700">Sync issued receipts</button>
         <button onClick={exportFilingPack} className="rounded-lg bg-stone-800 px-4 py-2 text-sm font-semibold text-white">Export filing pack</button>
@@ -344,10 +345,10 @@ export function CompliancePanel() {
         )}
         <form onSubmit={addReceipt} className="mt-3 grid gap-2 sm:grid-cols-3">
           <input required placeholder="Receipt no. e.g. 010" value={receiptNo} onChange={(e) => setReceiptNo(e.target.value)} className={fieldCls} />
-          <input required type="date" value={issueDate} onChange={(e) => setIssueDate(e.target.value)} className={fieldCls} />
+          <input required max={today()} type="date" value={issueDate} onChange={(e) => setIssueDate(e.target.value)} className={fieldCls} />
           <select value={status} onChange={(e) => setStatus(e.target.value)} className={fieldCls}><option value="valid">Valid sale</option><option value="unused">Unused</option><option value="void">Void</option><option value="reissued">Reissued</option><option value="needs_review">Needs review</option></select>
           <input placeholder="Customer (optional)" value={client} onChange={(e) => setClient(e.target.value)} className={fieldCls} />
-          <input inputMode="numeric" placeholder="Amount K" value={amount} onChange={(e) => setAmount(e.target.value)} className={fieldCls} />
+          <input required min="0" step="0.01" type="number" inputMode="decimal" placeholder="Amount K" value={amount} onChange={(e) => setAmount(e.target.value)} className={fieldCls} />
           <input placeholder="Item description" value={items} onChange={(e) => setItems(e.target.value)} className={fieldCls} />
           <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setReceiptFile(e.target.files?.[0] || null)} className={fieldCls} />
           <button type="button" disabled={!receiptFile || ocrLoading || registering} onClick={() => void scanReceipt()} className="rounded-lg bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-700 disabled:opacity-50">
@@ -423,7 +424,7 @@ export function CompliancePanel() {
         <h2 className="font-semibold text-stone-800">Daily physical-book reconciliation</h2>
         <p className="mt-2 text-sm text-stone-500">Receipt total is calculated from valid receipts recorded for the selected date. Differences become exceptions; nothing is silently adjusted.</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
-          <input type="date" value={reconDate} onChange={(e) => setReconDate(e.target.value)} className={fieldCls} />
+          <input max={today()} type="date" value={reconDate} onChange={(e) => setReconDate(e.target.value)} className={fieldCls} />
           <input readOnly value={`Receipt total K${reconReceipts.toLocaleString()}`} className={fieldCls} />
           <input inputMode="numeric" placeholder="Cash total K" value={cashTotal} onChange={(e) => setCashTotal(e.target.value)} className={fieldCls} />
           <input inputMode="numeric" placeholder="Mobile money total K" value={mobileMoneyTotal} onChange={(e) => setMobileMoneyTotal(e.target.value)} className={fieldCls} />

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { ADMIN_COOKIE, cookieAuthed } from "@/lib/admin-auth";
 import { auditWrite } from "@/lib/audit";
+import { money, text, validEmail } from "@/lib/validation";
 
 // Creates a receipt (RECEIPTS tab) and, when `email` is given, mails the
 // client a copy via the Apps Script MailApp action.
@@ -16,14 +17,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Stock writer not configured" }, { status: 503 });
   }
   const body = await req.json().catch(() => ({}));
-  const client = typeof body.client === "string" ? body.client.trim() : "";
-  const amount = parseInt(String(body.amount ?? "").replace(/[^0-9]/g, ""), 10);
+  const client = text(body.client, 160, true);
+  const amount = money(body.amount, { positive: true });
   if (!client) {
     return NextResponse.json({ ok: false, error: "client name required" }, { status: 400 });
   }
-  if (!(amount > 0)) {
+  if (amount === null) {
     return NextResponse.json({ ok: false, error: "amount must be a positive number" }, { status: 400 });
   }
+  const email = body.email ? validEmail(body.email) : "";
+  if (body.email && !email) return NextResponse.json({ ok: false, error: "email must be valid" }, { status: 400 });
   const fields = {
     client,
     phone: String(body.phone || "").slice(0, 30),
@@ -56,7 +59,6 @@ export async function POST(req: Request) {
     auditWrite("receipt", "-", `${no} · ${client} · K${amount}`);
     const link = `${origin}/receipt/${no}?k=${key}`;
     let emailed = false;
-    const email = typeof body.email === "string" ? body.email.trim() : "";
     if (email) {
       // A failed send must not fail the request — the receipt already
       // exists and returning an error would invite a duplicate create.

@@ -120,9 +120,13 @@ function doPost(e) {
       return sendDigestTest(body, out);
 
     const model = String(body.model || "").trim();
-    const size = parseInt(body.size, 10);
-    if (!model || !size)
-      return out({ ok: false, error: "model and size required" });
+    const size = Number(body.size);
+    if (!model || !Number.isInteger(size) || size < 35 || size > 45)
+      return out({ ok: false, error: "model and a valid EU size (35-45) are required" });
+    if (body.set != null && (!Number.isInteger(Number(body.set)) || Number(body.set) < 0))
+      return out({ ok: false, error: "set must be a non-negative whole number" });
+    if (body.delta != null && (!Number.isInteger(Number(body.delta)) || Number(body.delta) === 0))
+      return out({ ok: false, error: "delta must be a non-zero whole number" });
 
     const lock = LockService.getScriptLock();
     if (!lock.tryLock(30000)) return out({ ok: false, error: "busy" });
@@ -274,6 +278,10 @@ function updateProduct(body, out) {
   const fields = body.fields;
   if (!model || !fields || typeof fields !== "object")
     return out({ ok: false, error: "model and fields required" });
+  if (!bounded_(fields.name, 120, false) || !bounded_(fields.category, 60, false) ||
+      !bounded_(fields.description, 1000, false) || !bounded_(fields.photo, 1000, false) ||
+      !bounded_(fields.colour, 80, false))
+    return out({ ok: false, error: "product text fields are too long" });
   const ALLOWED = [
     "name",
     "price",
@@ -283,6 +291,20 @@ function updateProduct(body, out) {
     "colour",
     "active",
   ];
+  const supplied = Object.keys(fields);
+  if (!supplied.length || supplied.some((key) => !ALLOWED.includes(key)))
+    return out({ ok: false, error: "only supported product fields may be updated" });
+  if (fields.name != null && !bounded_(fields.name, 120, true))
+    return out({ ok: false, error: "name must be 1-120 characters" });
+  if (fields.price != null && (!/^\d{1,7}$/.test(String(fields.price).trim()) || Number(fields.price) <= 0))
+    return out({ ok: false, error: "price must be a positive whole number" });
+  if (fields.active != null && !["true", "false", "1", "0", "yes", "no"].includes(String(fields.active).trim().toLowerCase()))
+    return out({ ok: false, error: "active must be true or false" });
+  const fieldLimits = { category: 60, description: 1000, photo: 1000, colour: 80 };
+  for (const key in fieldLimits) {
+    if (fields[key] != null && !bounded_(fields[key], fieldLimits[key], false))
+      return out({ ok: false, error: key + " is too long" });
+  }
 
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return out({ ok: false, error: "busy" });
@@ -345,18 +367,25 @@ function createProduct(body, out) {
   const fields = body.fields || {};
   if (!String(fields.name || "").trim())
     return out({ ok: false, error: "name required" });
-  const price = parseFloat(String(fields.price || ""));
-  if (!(price > 0)) return out({ ok: false, error: "price must be positive" });
+  if (!bounded_(fields.name, 120, true) || !bounded_(fields.category, 60, false) ||
+      !bounded_(fields.description, 1000, false) || !bounded_(fields.photo, 1000, false) ||
+      !bounded_(fields.colour, 80, false))
+    return out({ ok: false, error: "product text fields are too long" });
+  const price = Number(String(fields.price || "").trim());
+  if (!Number.isInteger(price) || !(price > 0)) return out({ ok: false, error: "price must be a positive whole number" });
   // The storefront parser only reads EU 35–45 stock — outside sizes would
   // create a style it can never show.
   const sizes = (Array.isArray(body.sizes) ? body.sizes : [])
     .map((s) => ({
-      size: parseInt(s && s.size, 10),
-      count: Math.max(0, parseInt(s && s.count, 10) || 0),
+      size: Number(s && s.size),
+      count: Number(s && s.count),
     }))
-    .filter((s) => s.size >= 35 && s.size <= 45 && s.count > 0);
+    .filter((s) => Number.isInteger(s.size) && s.size >= 35 && s.size <= 45 &&
+      Number.isInteger(s.count) && s.count > 0);
   if (sizes.length === 0)
     return out({ ok: false, error: "at least one size with stock required" });
+  if (new Set(sizes.map((s) => s.size)).size !== sizes.length)
+    return out({ ok: false, error: "each size may appear only once" });
 
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return out({ ok: false, error: "busy" });
@@ -475,6 +504,35 @@ function safe_(value) {
   return v;
 }
 
+function bounded_(value, max, required) {
+  const text = String(value == null ? "" : value).trim();
+  return (!required || text.length > 0) && text.length <= max;
+}
+
+function isoDate_(value) {
+  const text = String(value == null ? "" : value).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return "";
+  const date = new Date(text + "T00:00:00Z");
+  if (isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== text) return "";
+  return text;
+}
+
+function dateNotFuture_(value) {
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  return value && value <= today;
+}
+
+function money_(value, positive) {
+  if (value === "" || value == null) return null;
+  const number = Number(value);
+  if (!isFinite(number) || number < 0 || (positive && number <= 0)) return null;
+  return Math.round(number * 100) / 100;
+}
+
+function httpUrl_(value) {
+  return /^https?:\/\/\S+$/i.test(String(value == null ? "" : value).trim());
+}
+
 // Small stable hash (djb2) for campaign keys — identical input always
 // gives the same key, so newsletter retries resume the same campaign.
 function hash_(s) {
@@ -556,7 +614,12 @@ function id_() {
 
 function period_(value) {
   const p = String(value || "").trim();
-  return /^\d{4}-\d{2}$/.test(p) ? p : "";
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(p) ? p : "";
+}
+
+function periodNotFuture_(value) {
+  const current = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM");
+  return value && value <= current;
 }
 
 function appendComplianceRow_(ss, name, headers, values) {
@@ -568,12 +631,18 @@ function appendComplianceRow_(ss, name, headers, values) {
 function registerReceipt(body, out) {
   const f = body.fields || {};
   const no = String(f.receiptNo || "").trim();
-  const date = String(f.issueDate || "").trim();
+  const date = isoDate_(f.issueDate);
   const period = period_(f.period || date.slice(0, 7));
   const status = String(f.status || "valid").trim();
-  const amount = parseInt(String(f.amount || "").replace(/[^0-9]/g, ""), 10) || 0;
-  if (!no || !date || !period)
-    return out({ ok: false, error: "receipt number, issue date and period required" });
+  const amount = money_(f.amount, false);
+  if (!no || no.length > 80 || !date || !dateNotFuture_(date) || !period ||
+      !periodNotFuture_(period) || period !== date.slice(0, 7) || amount === null)
+    return out({ ok: false, error: "receipt number, valid non-future issue date, matching period, and amount required" });
+  if (f.evidenceUrl && !httpUrl_(f.evidenceUrl))
+    return out({ ok: false, error: "evidence URL must be a valid http(s) URL" });
+  if (!bounded_(f.client, 160, false) || !bounded_(f.items, 1500, false) ||
+      !bounded_(f.notes, 1000, false))
+    return out({ ok: false, error: "receipt text fields are too long" });
   if (!["valid", "unused", "void", "reissued", "needs_review"].includes(status))
     return out({ ok: false, error: "invalid receipt status" });
   const lock = LockService.getScriptLock();
@@ -605,7 +674,7 @@ function updateReceiptEvidence(body, out) {
   const f = body.fields || {};
   const no = String(f.receiptNo || "").trim();
   const url = String(f.evidenceUrl || "").trim();
-  if (!no || !url) return out({ ok: false, error: "receipt number and evidence URL required" });
+  if (!no || !url || !httpUrl_(url)) return out({ ok: false, error: "receipt number and a valid evidence URL required" });
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return out({ ok: false, error: "busy" });
   try {
@@ -682,7 +751,9 @@ function recordReceiptException(body, out) {
   const receiptNo = String(f.receiptNo || "").trim();
   const type = String(f.type || "").trim();
   const details = String(f.details || "").trim();
-  if (!period || !type || !details)
+  if (!period || !periodNotFuture_(period) || !type || type.length > 80 ||
+      !["review", "warning", "critical"].includes(String(f.severity || "review")) ||
+      !details || details.length > 2000)
     return out({ ok: false, error: "period, type and details required" });
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return out({ ok: false, error: "busy" });
@@ -741,7 +812,7 @@ function closeFilingPeriod(body, out) {
   const f = body.fields || {};
   const period = period_(f.period);
   const status = String(f.status || "review").trim();
-  if (!period || !["review", "approved", "submitted"].includes(status))
+  if (!period || !periodNotFuture_(period) || !["review", "approved", "submitted"].includes(status))
     return out({ ok: false, error: "valid period and status required" });
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return out({ ok: false, error: "busy" });
@@ -755,13 +826,18 @@ function closeFilingPeriod(body, out) {
     const rowIndex = existing.findIndex((r) => String(r.period) === period);
     const previous = rowIndex >= 0 ? existing[rowIndex] : {};
     const calculatedTaxRaw = String(f.calculatedTax || "").replace(/,/g, "").trim();
-    const calculatedTax = calculatedTaxRaw === ""
-      ? 0
-      : Number(calculatedTaxRaw.replace(/[^0-9.-]/g, ""));
+    const calculatedTax = calculatedTaxRaw === "" ? 0 : Number(calculatedTaxRaw);
+    const grossTurnover = money_(f.grossTurnover, false);
+    const receiptCount = Number(f.receiptCount);
+    const exceptionCount = Number(f.exceptionCount);
+    if (grossTurnover === null || !Number.isInteger(receiptCount) || receiptCount < 0 ||
+        !Number.isInteger(exceptionCount) || exceptionCount < 0 ||
+        !isFinite(calculatedTax) || calculatedTax < 0)
+      return out({ ok: false, error: "filing totals must be valid non-negative numbers" });
     const values = {
-      period, status, gross_turnover: parseInt(String(f.grossTurnover || "").replace(/[^0-9]/g, ""), 10) || 0,
-      receipt_count: parseInt(f.receiptCount, 10) || 0,
-      exception_count: parseInt(f.exceptionCount, 10) || 0,
+      period, status, gross_turnover: grossTurnover,
+      receipt_count: receiptCount,
+      exception_count: exceptionCount,
       tax_method: String(f.taxMethod || "manual_review"),
       calculated_tax: Number.isFinite(calculatedTax) && calculatedTax >= 0 ? calculatedTax : 0,
       approved_by: String(f.approvedBy || ""),
@@ -786,7 +862,8 @@ function addFilingEvidence(body, out) {
   const name = String(f.name || "").trim();
   const type = String(f.type || "document").trim();
   const url = String(f.contentUrl || "").trim();
-  if (!period || !name)
+  if (!period || !periodNotFuture_(period) || !name || name.length > 200 ||
+      (url && !httpUrl_(url)))
     return out({ ok: false, error: "period and evidence name required" });
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return out({ ok: false, error: "busy" });
@@ -805,15 +882,17 @@ function addFilingEvidence(body, out) {
 
 function recordDailyReconciliation(body, out) {
   const f = body.fields || {};
-  const date = String(f.date || "").trim();
+  const date = isoDate_(f.date);
   const period = period_(f.period);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !period)
-    return out({ ok: false, error: "valid date and period required" });
-  const receiptTotal = Number(f.receiptTotal) || 0;
-  const cashTotal = Number(f.cashTotal) || 0;
-  const mobileMoneyTotal = Number(f.mobileMoneyTotal) || 0;
-  const bankTotal = Number(f.bankTotal) || 0;
-  const outstandingTotal = Number(f.outstandingTotal) || 0;
+  if (!date || !dateNotFuture_(date) || !period || !periodNotFuture_(period) || period !== date.slice(0, 7))
+    return out({ ok: false, error: "valid non-future date and matching period required" });
+  const receiptTotal = money_(f.receiptTotal, false);
+  const cashTotal = money_(f.cashTotal, false);
+  const mobileMoneyTotal = money_(f.mobileMoneyTotal, false);
+  const bankTotal = money_(f.bankTotal, false);
+  const outstandingTotal = money_(f.outstandingTotal, false);
+  if ([receiptTotal, cashTotal, mobileMoneyTotal, bankTotal, outstandingTotal].some((n) => n === null))
+    return out({ ok: false, error: "reconciliation totals must be valid non-negative amounts" });
   const difference = receiptTotal - cashTotal - mobileMoneyTotal - bankTotal - outstandingTotal;
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return out({ ok: false, error: "busy" });
@@ -839,14 +918,18 @@ function recordDailyReconciliation(body, out) {
 
 function createPettyCash(body, out) {
   const f = body.fields || {};
-  const date = String(f.date || "").trim();
+  const date = isoDate_(f.date);
   const period = period_(f.period || date.slice(0, 7));
   const type = String(f.type || "expense").trim();
   const category = String(f.category || "").trim();
-  const amount = Number(f.amount);
+  const amount = money_(f.amount, true);
   const status = String(f.status || "submitted").trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !period || !category || !Number.isFinite(amount) || amount <= 0)
-    return out({ ok: false, error: "valid date, category and positive amount required" });
+  if (!date || !dateNotFuture_(date) || !period || !periodNotFuture_(period) ||
+      period !== date.slice(0, 7) || !category || category.length > 80 || amount === null)
+    return out({ ok: false, error: "valid non-future date, matching period, category and positive amount required" });
+  if (!bounded_(f.payee, 160, false) || !bounded_(f.purpose, 500, true) ||
+      !bounded_(f.notes, 1000, false))
+    return out({ ok: false, error: "petty cash text fields are invalid or too long" });
   if (!["expense", "top_up", "return", "adjustment"].includes(type))
     return out({ ok: false, error: "invalid petty cash type" });
   if (!["draft", "submitted"].includes(status))
@@ -907,6 +990,10 @@ function updatePettyCashStatus(body, out) {
     };
     if (!(allowed[current] || []).includes(next))
       return out({ ok: false, error: `cannot change ${current || "entry"} to ${next}` });
+    if (next === "submitted" && current === "draft" &&
+        String(data[row][col("type")] || "") === "expense" &&
+        !String(data[row][col("receipt_url")] || "").trim())
+      return out({ ok: false, error: "attach the expense receipt before submitting" });
     const now = new Date();
     sheet.getRange(row + 1, col("status") + 1).setValue(safe_(next));
     sheet.getRange(row + 1, col("updated_ts") + 1).setValue(now);
@@ -925,13 +1012,13 @@ function updatePettyCashStatus(body, out) {
 
 function recordPettyCashReconciliation(body, out) {
   const f = body.fields || {};
-  const date = String(f.date || "").trim();
+  const date = isoDate_(f.date);
   const period = period_(f.period || date.slice(0, 7));
-  const opening = Number(f.openingBalance);
-  const counted = Number(f.countedBalance);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !period ||
-      !Number.isFinite(opening) || opening < 0 || !Number.isFinite(counted) || counted < 0)
-    return out({ ok: false, error: "valid date, opening balance and counted balance required" });
+  const opening = money_(f.openingBalance, false);
+  const counted = money_(f.countedBalance, false);
+  if (!date || !dateNotFuture_(date) || !period || !periodNotFuture_(period) || period !== date.slice(0, 7) ||
+      opening === null || counted === null)
+    return out({ ok: false, error: "valid non-future date, matching period, opening balance and counted balance required" });
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return out({ ok: false, error: "busy" });
   try {
@@ -977,15 +1064,36 @@ function linkSaleReceipt(body, out) {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     ensureComplianceSheets_(ss);
+    const saleExists = sheetRows_(ss, "LOG").some((r) =>
+      r.action === "sold" && String(r.ts) === saleTs &&
+      String(r.model) === model && String(r.size) === size
+    );
+    if (!saleExists) return out({ ok: false, error: "historical sale not found" });
+    const receipts = sheetRows_(ss, "RECEIPT_REGISTER");
+    const exact = receipts.find((r) => String(r.receipt_no).trim() === receiptNo);
+    const equivalent = receipts.filter((r) => receiptKey_(r.receipt_no) === receiptKey_(receiptNo));
+    const receipt = exact || (equivalent.length === 1 ? equivalent[0] : null);
+    if (!receipt || String(receipt.status || "") !== "valid")
+      return out({ ok: false, error: "sale evidence must use a registered Valid sale receipt" });
+    const filingPhoto = sheetRows_(ss, "FILING_EVIDENCE").find((r) =>
+      receiptKey_(String(r.name || "").replace(/^Receipt\s+/i, "").trim()) === receiptKey_(receipt.receipt_no) &&
+      String(r.content_url || "").trim()
+    );
+    if (!String(receipt.evidence_url || "").trim() && !filingPhoto)
+      return out({ ok: false, error: "sale evidence requires a receipt photo" });
     const existing = sheetRows_(ss, "SALE_EVIDENCE");
     if (existing.some((r) =>
       String(r.sale_ts) === saleTs && String(r.model) === model && String(r.size) === size
     )) return out({ ok: false, error: "sale already has receipt evidence" });
+    const evidenceUrl = String(f.evidenceUrl || "").trim() ||
+      String(receipt.evidence_url || "").trim() || String(filingPhoto.content_url || "").trim();
+    if (!httpUrl_(evidenceUrl))
+      return out({ ok: false, error: "sale evidence requires a valid receipt photo URL" });
     appendComplianceRow_(ss, "SALE_EVIDENCE", [
       "ID", "SALE_TS", "MODEL", "SIZE", "RECEIPT_NO",
       "EVIDENCE_URL", "NOTES", "CREATED_TS"
     ], [id_(), safe_(saleTs), safe_(model), safe_(size), safe_(receiptNo),
-      safe_(String(f.evidenceUrl || "")), safe_(String(f.notes || "")), new Date()]);
+      safe_(evidenceUrl), safe_(String(f.notes || "")), new Date()]);
     return out({ ok: true });
   } finally {
     SpreadsheetApp.flush();
@@ -1099,6 +1207,10 @@ function logEvent(body, out) {
   if (!["interest", "sold", "restock", "edit", "create", "receipt", "unsubscribe", "compliance", "whatsapp"].includes(event))
     return out({ ok: false, error: "unknown event" });
   if (!model) return out({ ok: false, error: "model required" });
+  if (model.length > 80) return out({ ok: false, error: "model is too long" });
+  if (body.size !== "" && body.size != null &&
+      (!Number.isInteger(Number(body.size)) || Number(body.size) < 35 || Number(body.size) > 45))
+    return out({ ok: false, error: "size must be an EU size from 35 to 45" });
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return out({ ok: false, error: "busy" });
   try {
@@ -1212,9 +1324,9 @@ function unsubscribeEmail(body, out) {
 // items is a plain-text lines blob; words is amount-in-words (site-generated).
 function createReceipt(body, out) {
   const f = body.fields || {};
-  const amount = parseInt(String(f.amount || "").replace(/[^0-9]/g, ""), 10);
-  if (!(amount > 0)) return out({ ok: false, error: "amount must be positive" });
-  if (!String(f.client || "").trim())
+  const amount = money_(f.amount, true);
+  if (amount === null) return out({ ok: false, error: "amount must be a positive number" });
+  if (!bounded_(f.client, 160, true))
     return out({ ok: false, error: "client name required" });
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return out({ ok: false, error: "busy" });

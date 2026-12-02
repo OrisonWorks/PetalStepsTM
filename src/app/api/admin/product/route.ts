@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { revalidateTag } from "next/cache";
 import { ADMIN_COOKIE, cookieAuthed } from "@/lib/admin-auth";
 import { auditWrite } from "@/lib/audit";
+import { money, text } from "@/lib/validation";
 
 // Editable product fields → sheet column names the Apps Script writes.
 // The site parser prefers these sheet values over the built-in catalogue.
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
   }
   const body = await req.json().catch(() => ({}));
   const sku = typeof body.sku === "string" ? body.sku.trim() : "";
-  if (!sku) {
+  if (!text(sku, 80, true)) {
     return NextResponse.json({ ok: false, error: "sku required" }, { status: 400 });
   }
   const fields: Record<string, string> = {};
@@ -41,11 +42,14 @@ export async function POST(req: Request) {
   }
   // Reject values the parser can't represent: it drops products whose name is
   // empty or price isn't a positive number — a bad save would hide the style.
-  if (fields.name != null && !fields.name.trim()) {
+  if (fields.name != null && !text(fields.name, 120, true)) {
     return NextResponse.json({ ok: false, error: "name can't be empty" }, { status: 400 });
   }
-  if (fields.price != null && !(parseInt(fields.price.replace(/[^0-9]/g, ""), 10) > 0)) {
+  if (fields.price != null && money(fields.price, { positive: true }) === null) {
     return NextResponse.json({ ok: false, error: "price must be a positive number" }, { status: 400 });
+  }
+  if (fields.active != null && !["true", "false", "1", "0", "yes", "no"].includes(fields.active.trim().toLowerCase())) {
+    return NextResponse.json({ ok: false, error: "active must be true or false" }, { status: 400 });
   }
   try {
     const res = await fetch(url, {
