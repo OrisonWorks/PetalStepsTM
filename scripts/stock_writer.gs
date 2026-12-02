@@ -218,9 +218,10 @@ function doPost(e) {
         if (String(receipt.status || "").trim() !== "valid")
           return out({ ok: false, error: "the receipt must have Valid sale status in Compliance before recording the sale" });
         const receiptEvidence = String(receipt.evidence_url || "").trim();
+        const registeredReceiptKey = receiptKey_(receipt.receipt_no);
         const filingEvidence = sheetRows_(ss, "FILING_EVIDENCE").some(
           (r) =>
-            receiptKey_(String(r.name || "").trim().replace(/^Receipt\s+/i, "")) === receiptKey_(receiptNo) &&
+            receiptKey_(String(r.name || "").trim().replace(/^Receipt\s+/i, "")) === registeredReceiptKey &&
             String(r.content_url || "").trim()
         );
         if (!receiptEvidence && !filingEvidence)
