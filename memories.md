@@ -296,6 +296,7 @@ Living record of what has been built and how the pieces fit together. **Update t
 - The stock writer receipt-validation path uses the active spreadsheet variable; the live `ss is not defined` sale error was caused by a deployment containing the validation code before this variable fix.
 - Compliance now supports replacing an attached receipt photo; the replacement updates the register and filing-evidence links while preserving the receipt record.
 - Receipt-number validation treats numeric receipt values with or without leading zeros (for example, `040` and `40`) as the same physical receipt while preserving the entered display value.
+- Petty Cash is an Admin module for audited expenses, top-ups, returns, adjustments, receipt photos, approval/payment states, and cash-count reconciliation; it supplements rather than replaces the physical cashbook.
 
 ### 2026-10-27 — Sheet inventory + admin foundation (PRs #1–#7)
 

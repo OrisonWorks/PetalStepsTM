@@ -106,6 +106,12 @@ function doPost(e) {
       return addFilingEvidence(body, out);
     if (body.action === "recordDailyReconciliation")
       return recordDailyReconciliation(body, out);
+    if (body.action === "createPettyCash")
+      return createPettyCash(body, out);
+    if (body.action === "updatePettyCashStatus")
+      return updatePettyCashStatus(body, out);
+    if (body.action === "recordPettyCashReconciliation")
+      return recordPettyCashReconciliation(body, out);
     if (body.action === "linkSaleReceipt")
       return linkSaleReceipt(body, out);
     if (body.action === "updateDigestSettings")
@@ -218,9 +224,10 @@ function doPost(e) {
         if (String(receipt.status || "").trim() !== "valid")
           return out({ ok: false, error: "the receipt must have Valid sale status in Compliance before recording the sale" });
         const receiptEvidence = String(receipt.evidence_url || "").trim();
+        const registeredReceiptKey = receiptKey_(receipt.receipt_no);
         const filingEvidence = sheetRows_(ss, "FILING_EVIDENCE").some(
           (r) =>
-            receiptKey_(String(r.name || "").trim().replace(/^Receipt\s+/i, "")) === receiptKey_(receiptNo) &&
+            receiptKey_(String(r.name || "").trim().replace(/^Receipt\s+/i, "")) === registeredReceiptKey &&
             String(r.content_url || "").trim()
         );
         if (!receiptEvidence && !filingEvidence)
@@ -530,6 +537,19 @@ function ensureComplianceSheets_(ss) {
   ]);
 }
 
+function ensurePettyCashSheets_(ss) {
+  getOrCreate_(ss, "PETTY_CASH", [
+    "ID", "DATE", "PERIOD", "TYPE", "CATEGORY", "PAYEE", "PURPOSE",
+    "AMOUNT", "PAYMENT_SOURCE", "STATUS", "RECEIPT_URL", "SUBMITTED_BY",
+    "APPROVED_BY", "APPROVED_TS", "PAID_TS", "NOTES", "CREATED_TS", "UPDATED_TS"
+  ]);
+  getOrCreate_(ss, "PETTY_CASH_RECONCILIATIONS", [
+    "ID", "DATE", "PERIOD", "OPENING_BALANCE", "TOP_UPS", "EXPENSES",
+    "RETURNS", "EXPECTED_BALANCE", "COUNTED_BALANCE", "DIFFERENCE",
+    "STATUS", "NOTES", "CREATED_TS"
+  ]);
+}
+
 function id_() {
   return Utilities.getUuid().replace(/-/g, "").slice(0, 16);
 }
@@ -811,6 +831,133 @@ function recordDailyReconciliation(body, out) {
       safe_(String(f.notes || "")), new Date()
     ]);
     return out({ ok: true, difference });
+  } finally {
+    SpreadsheetApp.flush();
+    lock.releaseLock();
+  }
+}
+
+function createPettyCash(body, out) {
+  const f = body.fields || {};
+  const date = String(f.date || "").trim();
+  const period = period_(f.period || date.slice(0, 7));
+  const type = String(f.type || "expense").trim();
+  const category = String(f.category || "").trim();
+  const amount = Number(f.amount);
+  const status = String(f.status || "submitted").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !period || !category || !Number.isFinite(amount) || amount <= 0)
+    return out({ ok: false, error: "valid date, category and positive amount required" });
+  if (!["expense", "top_up", "return", "adjustment"].includes(type))
+    return out({ ok: false, error: "invalid petty cash type" });
+  if (!["draft", "submitted"].includes(status))
+    return out({ ok: false, error: "new petty cash entries must be Draft or Submitted" });
+  if (type === "expense" && status === "submitted" && !String(f.receiptUrl || "").trim())
+    return out({ ok: false, error: "attach the expense receipt before submitting" });
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return out({ ok: false, error: "busy" });
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    ensurePettyCashSheets_(ss);
+    const now = new Date();
+    const id = id_();
+    appendComplianceRow_(ss, "PETTY_CASH", [
+      "ID", "DATE", "PERIOD", "TYPE", "CATEGORY", "PAYEE", "PURPOSE",
+      "AMOUNT", "PAYMENT_SOURCE", "STATUS", "RECEIPT_URL", "SUBMITTED_BY",
+      "APPROVED_BY", "APPROVED_TS", "PAID_TS", "NOTES", "CREATED_TS", "UPDATED_TS"
+    ], [
+      id, safe_(date), safe_(period), safe_(type), safe_(category),
+      safe_(f.payee || ""), safe_(f.purpose || ""), amount,
+      safe_(f.paymentSource || "petty cash"), safe_(status),
+      safe_(f.receiptUrl || ""), safe_(f.submittedBy || "admin"),
+      "", "", "", safe_(f.notes || ""), now, now
+    ]);
+    return out({ ok: true, id, status });
+  } finally {
+    SpreadsheetApp.flush();
+    lock.releaseLock();
+  }
+}
+
+function updatePettyCashStatus(body, out) {
+  const f = body.fields || {};
+  const id = String(f.id || "").trim();
+  const next = String(f.status || "").trim();
+  if (!id || !["submitted", "approved", "paid", "reconciled", "rejected", "void"].includes(next))
+    return out({ ok: false, error: "valid petty cash id and status required" });
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return out({ ok: false, error: "busy" });
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    ensurePettyCashSheets_(ss);
+    const sheet = ss.getSheetByName("PETTY_CASH");
+    const data = sheet.getDataRange().getValues();
+    const headers = data[0].map((h) => String(h).trim().toLowerCase());
+    const col = (name) => headers.indexOf(name);
+    const row = data.findIndex((r, i) => i > 0 && String(r[col("id")]).trim() === id);
+    if (row < 0) return out({ ok: false, error: "petty cash entry not found" });
+    const current = String(data[row][col("status")] || "").trim();
+    const allowed = {
+      draft: ["submitted", "void"],
+      submitted: ["approved", "rejected", "void"],
+      approved: ["paid", "rejected", "void"],
+      paid: ["reconciled"],
+      reconciled: [],
+      rejected: [],
+      void: [],
+    };
+    if (!(allowed[current] || []).includes(next))
+      return out({ ok: false, error: `cannot change ${current || "entry"} to ${next}` });
+    const now = new Date();
+    sheet.getRange(row + 1, col("status") + 1).setValue(safe_(next));
+    sheet.getRange(row + 1, col("updated_ts") + 1).setValue(now);
+    if (next === "approved") {
+      sheet.getRange(row + 1, col("approved_by") + 1).setValue(safe_(f.approvedBy || "admin"));
+      sheet.getRange(row + 1, col("approved_ts") + 1).setValue(now);
+    }
+    if (next === "paid") sheet.getRange(row + 1, col("paid_ts") + 1).setValue(now);
+    if (f.notes) sheet.getRange(row + 1, col("notes") + 1).setValue(safe_(f.notes));
+    return out({ ok: true, id, status: next });
+  } finally {
+    SpreadsheetApp.flush();
+    lock.releaseLock();
+  }
+}
+
+function recordPettyCashReconciliation(body, out) {
+  const f = body.fields || {};
+  const date = String(f.date || "").trim();
+  const period = period_(f.period || date.slice(0, 7));
+  const opening = Number(f.openingBalance);
+  const counted = Number(f.countedBalance);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !period ||
+      !Number.isFinite(opening) || opening < 0 || !Number.isFinite(counted) || counted < 0)
+    return out({ ok: false, error: "valid date, opening balance and counted balance required" });
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return out({ ok: false, error: "busy" });
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    ensurePettyCashSheets_(ss);
+    const entries = sheetRows_(ss, "PETTY_CASH").filter((r) =>
+      String(r.period) === period && String(r.date) <= date &&
+      ["paid", "reconciled"].includes(String(r.status))
+    );
+    const sum = (type) => entries.filter((r) => String(r.type) === type)
+      .reduce((total, r) => total + (Number(r.amount) || 0), 0);
+    const topUps = sum("top_up");
+    const expenses = sum("expense");
+    const returns = sum("return");
+    const expected = opening + topUps - expenses + returns;
+    const difference = counted - expected;
+    appendComplianceRow_(ss, "PETTY_CASH_RECONCILIATIONS", [
+      "ID", "DATE", "PERIOD", "OPENING_BALANCE", "TOP_UPS", "EXPENSES",
+      "RETURNS", "EXPECTED_BALANCE", "COUNTED_BALANCE", "DIFFERENCE",
+      "STATUS", "NOTES", "CREATED_TS"
+    ], [
+      id_(), safe_(date), safe_(period), opening, topUps, expenses, returns,
+      expected, counted, difference, Math.abs(difference) < 0.01 ? "matched" : "exception",
+      safe_(f.notes || ""), new Date()
+    ]);
+    return out({ ok: true, expected, difference });
   } finally {
     SpreadsheetApp.flush();
     lock.releaseLock();
@@ -1329,6 +1476,14 @@ function doGet(e) {
         evidence: sheetRows_(ss, "FILING_EVIDENCE"),
         reconciliations: sheetRows_(ss, "DAILY_RECONCILIATIONS"),
         saleEvidence: sheetRows_(ss, "SALE_EVIDENCE"),
+      });
+    }
+    if (kind === "pettyCash") {
+      ensurePettyCashSheets_(ss);
+      return out({
+        ok: true,
+        entries: sheetRows_(ss, "PETTY_CASH"),
+        reconciliations: sheetRows_(ss, "PETTY_CASH_RECONCILIATIONS"),
       });
     }
     if (kind === "leads") {
