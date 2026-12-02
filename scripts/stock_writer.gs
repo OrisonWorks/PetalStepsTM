@@ -939,7 +939,7 @@ function recordPettyCashReconciliation(body, out) {
     ensurePettyCashSheets_(ss);
     const entries = sheetRows_(ss, "PETTY_CASH").filter((r) =>
       String(r.period) === period && String(r.date) <= date &&
-      ["approved", "paid", "reconciled"].includes(String(r.status))
+      ["paid", "reconciled"].includes(String(r.status))
     );
     const sum = (type) => entries.filter((r) => String(r.type) === type)
       .reduce((total, r) => total + (Number(r.amount) || 0), 0);
