@@ -11,6 +11,7 @@ import { useConfirm } from "@/components/ConfirmDialog";
 import { Pager, usePager } from "@/components/Pager";
 import { CompliancePanel } from "@/components/CompliancePanel";
 import { DigestPanel } from "@/components/DigestPanel";
+import { PettyCashPanel } from "@/components/PettyCashPanel";
 
 const CATEGORIES = ["matte", "glossy", "statement", "red-bottom"] as const;
 
@@ -2279,7 +2280,7 @@ export default function AdminPage() {
   const [editDirty, setEditDirty] = useState(false);
   const [stockFilter, setStockFilter] = useState<"all" | "low" | "out" | "hidden" | "matte" | "glossy" | "statement" | "red-bottom">("all");
   const [stockSearch, setStockSearch] = useState("");
-  const [view, setView] = useState<"dashboard" | "stock" | "analytics" | "reports" | "compliance" | "digest" | "add" | "list" | "newsletter" | "leads" | "activity">("dashboard");
+  const [view, setView] = useState<"dashboard" | "stock" | "analytics" | "reports" | "compliance" | "petty-cash" | "digest" | "add" | "list" | "newsletter" | "leads" | "activity">("dashboard");
   const analytics = useAnalytics();
 
   const loadProducts = useCallback(async () => {
@@ -2503,7 +2504,7 @@ export default function AdminPage() {
         </button>
       </div>
       <nav className="mt-4 flex flex-wrap gap-2">
-        {(["dashboard", "stock", "analytics", "add", "reports", "compliance", "digest", "list", "newsletter", "leads", "activity"] as const).map((v) => (
+        {(["dashboard", "stock", "analytics", "add", "reports", "compliance", "petty-cash", "digest", "list", "newsletter", "leads", "activity"] as const).map((v) => (
           <button
             key={v}
             onClick={() => goView(v)}
@@ -2511,7 +2512,7 @@ export default function AdminPage() {
               view === v ? "bg-rose-500 text-white" : "bg-stone-100 text-stone-600 hover:bg-stone-200"
             }`}
           >
-            {v === "add" ? "add style" : v === "list" ? "mailing list" : v}
+            {v === "add" ? "add style" : v === "list" ? "mailing list" : v === "petty-cash" ? "petty cash" : v}
           </button>
         ))}
       </nav>
@@ -2543,6 +2544,7 @@ export default function AdminPage() {
       )}
       {view === "reports" && <div className="mt-6"><ReportsPanel products={products} /></div>}
       {view === "compliance" && <div className="mt-6"><CompliancePanel /></div>}
+      {view === "petty-cash" && <div className="mt-6"><PettyCashPanel /></div>}
       {view === "digest" && <div className="mt-6"><DigestPanel /></div>}
       {view === "list" && <div className="mt-6"><SubscribersPanel /></div>}
       {view === "newsletter" && <div className="mt-6"><NewsletterPanel products={products} /></div>}

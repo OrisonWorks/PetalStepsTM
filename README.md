@@ -88,6 +88,7 @@ To change the passcode or token later: update the env vars and redeploy (the scr
 - **Receipt evidence editing** — Compliance lists attached receipt photos for the selected period and lets an admin replace an unclear or incorrect image without changing the receipt number, status, amount, or date.
 - **Sale evidence requirement** — every new `sold` stock action requires a physical/digital receipt number, which is stamped into the immutable sale log. Sales reports show a count of older sales missing receipt evidence; `remove` actions do not require a receipt because they are not sales. One receipt number may be used for multiple shoes in a multi-item sale.
 - **Historical sale backfill** — Compliance lists older sold rows without receipt evidence and lets an admin link a verified receipt number to the exact sale timestamp/model/size. The append-only link changes no stock, revenue, or original log row.
+- **Petty Cash** — Admin → Petty Cash records small-cash expenses, top-ups, returns, and adjustments with receipt evidence, approval/payment states, search, and cash-count reconciliation. The physical cashbook and receipts remain the source record; the module is an audited management and reconciliation layer.
 - **Digest** — configure comma-separated sales-digest recipients, enable or disable the daily trigger, and send a deliberate test email from the UI. Saving this tab updates the Apps Script `REPORT_EMAILS` property; the test sends a real email to every configured recipient.
 - **Mailing list** — Petal List subscribers (see below).
 
