@@ -122,7 +122,7 @@ export function RecordsPanel() {
       <div className="flex flex-wrap gap-2">
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search every record…" className={`${fieldCls} min-w-56 flex-1`} />
         <select value={source} onChange={(e) => setSource(e.target.value)} className={fieldCls}><option value="all">All sources</option><option>Activity</option><option>Receipts</option><option>Compliance</option><option>Petty Cash</option></select>
-        <input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className={fieldCls} />
+        <input max={new Date().toISOString().slice(0, 7)} type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className={fieldCls} />
         <button onClick={() => void load()} className="rounded-lg border px-3 py-2 text-sm">Refresh</button>
       </div>
       <div className="flex flex-wrap items-center gap-3 text-sm">

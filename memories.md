@@ -299,6 +299,7 @@ Living record of what has been built and how the pieces fit together. **Update t
 - Petty Cash is an Admin module for audited expenses, top-ups, returns, adjustments, receipt photos, approval/payment states, and cash-count reconciliation; it supplements rather than replaces the physical cashbook.
 - Daily, weekly, and monthly digest emails include petty-cash paid/reconciled totals and pending-entry totals for the configured recipients.
 - Admin → Records is the unified searchable records hub; exports are available as CSV, Excel-compatible `.xls`, and PDF while source-of-truth records remain in the connected Google Sheet.
+- Validation is enforced both in Next.js routes/forms and in the Apps Script writer: dates must be real and non-future, periods must be valid and match dates, money must be finite/non-negative, and receipt/evidence/status/size/product inputs are constrained before writes.
 
 ### 2026-10-27 — Sheet inventory + admin foundation (PRs #1–#7)
 

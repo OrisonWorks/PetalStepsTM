@@ -30,7 +30,7 @@ export function validateNewProduct(body: NewProductInput): NewProduct | { error:
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]{1,29}$/.test(sku)) {
     return { error: `${sku || "?"}: style code must be 2-30 letters, digits, - or _` };
   }
-  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const name = typeof body.name === "string" ? body.name.trim().slice(0, 120) : "";
   if (!name) {
     return { error: `${sku}: name required` };
   }
@@ -44,10 +44,13 @@ export function validateNewProduct(body: NewProductInput): NewProduct | { error:
   // style the shop can never show.
   const sizes = (Array.isArray(body.sizes) ? body.sizes : [])
     .map((s: { size?: unknown; count?: unknown }) => ({
-      size: parseInt(String(s && s.size), 10),
-      count: Math.max(0, parseInt(String(s && s.count), 10) || 0),
+      size: Number(s && s.size),
+      count: Number(s && s.count),
     }))
-    .filter((s: { size: number; count: number }) => s.size >= 35 && s.size <= 45 && s.count > 0);
+    .filter((s: { size: number; count: number }) =>
+      Number.isInteger(s.size) && s.size >= 35 && s.size <= 45 &&
+      Number.isInteger(s.count) && s.count > 0
+    );
   if (sizes.length === 0) {
     return { error: `${sku}: add stock for at least one size` };
   }

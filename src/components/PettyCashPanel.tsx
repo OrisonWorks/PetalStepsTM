@@ -147,12 +147,12 @@ export function PettyCashPanel() {
         <p className="text-sm text-stone-500">Record, approve, pay, and reconcile small cash expenses. Keep the physical cashbook and receipts as the source record.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="text-sm">Period<input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className={fieldCls} /></label>
+        <label className="text-sm">Period<input max={new Date().toISOString().slice(0, 7)} type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className={fieldCls} /></label>
         <div className="rounded-xl border border-rose-100 bg-white p-3 text-sm"><b>Pending/approved</b><div className="mt-1 text-lg">K{totals.submitted.toFixed(2)}</div></div>
         <div className="rounded-xl border border-rose-100 bg-white p-3 text-sm"><b>Paid</b><div className="mt-1 text-lg">K{totals.paid.toFixed(2)}</div></div>
       </div>
       <form onSubmit={submit} className="grid gap-3 rounded-xl border border-rose-100 bg-rose-50/40 p-4 sm:grid-cols-3">
-        <label className="text-sm">Date<input required type="date" value={date} onChange={(e) => setDate(e.target.value)} className={fieldCls} /></label>
+        <label className="text-sm">Date<input required max={today()} type="date" value={date} onChange={(e) => setDate(e.target.value)} className={fieldCls} /></label>
         <label className="text-sm">Type<select value={type} onChange={(e) => setType(e.target.value)} className={fieldCls}><option value="expense">Expense</option><option value="top_up">Top-up</option><option value="return">Return</option><option value="adjustment">Adjustment</option></select></label>
         <label className="text-sm">Amount (ZMW)<input required min="0.01" step="0.01" type="number" value={amount} onChange={(e) => setAmount(e.target.value)} className={fieldCls} /></label>
         <label className="text-sm">Category<input required placeholder="Transport, stationery…" value={category} onChange={(e) => setCategory(e.target.value)} className={fieldCls} /></label>

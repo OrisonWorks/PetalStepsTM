@@ -460,6 +460,7 @@ function ReportsPanel({ products }: { products: Product[] }) {
           </button>
         ))}
         <input
+          max={new Date().toISOString().slice(0, 10)}
           type="date"
           value={day}
           onChange={(e) => setDay(e.target.value)}

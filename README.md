@@ -91,6 +91,7 @@ To change the passcode or token later: update the env vars and redeploy (the scr
 - **Petty Cash** — Admin → Petty Cash records small-cash expenses, top-ups, returns, and adjustments with receipt evidence, approval/payment states, search, and cash-count reconciliation. The physical cashbook and receipts remain the source record; the module is an audited management and reconciliation layer.
 - **Petty Cash in digests** — daily, weekly, and monthly Apps Script reports include paid/reconciled petty-cash totals, category totals, and pending entries for the configured digest recipients.
 - **All Records** — Admin → Records provides one searchable, period-filtered view of activity, operational receipts, physical-book Compliance records, reconciliations, and Petty Cash entries, with CSV, Excel-compatible `.xls`, and PDF export.
+- **Strict validation** — write boundaries reject invalid calendar dates, future dates/periods, date-period mismatches, malformed amounts, unsupported statuses, invalid evidence URLs, invalid receipt/email data, out-of-range shoe sizes, duplicate import sizes, and invalid petty-cash state transitions. The Apps Script writer repeats these checks because it is the authoritative mutation boundary.
 - **Digest** — configure comma-separated sales-digest recipients, enable or disable the daily trigger, and send a deliberate test email from the UI. Saving this tab updates the Apps Script `REPORT_EMAILS` property; the test sends a real email to every configured recipient.
 - **Mailing list** — Petal List subscribers (see below).
 
