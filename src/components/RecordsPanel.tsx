@@ -85,7 +85,7 @@ export function RecordsPanel() {
           .filter((r: { receipt_no?: string; evidence_url?: string }) => r.receipt_no && r.evidence_url)
           .map((r: { receipt_no?: string; evidence_url?: string }) => [String(r.receipt_no), String(r.evidence_url)])
       );
-      const saleEvidence = new Map(
+      const saleEvidence = new Map<string, string>(
         (compliance.saleEvidence || []).map((r: { sale_ts?: string; model?: string; size?: string; receipt_no?: string; evidence_url?: string }) => [
           `${r.sale_ts}|${r.model}|${r.size}`,
           receiptEvidence.get(String(r.receipt_no || "")) || r.evidence_url || "",
