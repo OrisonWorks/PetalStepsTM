@@ -80,10 +80,15 @@ export function RecordsPanel() {
         fetch("/api/admin/petty-cash", { cache: "no-store" }).then((r) => r.json()),
       ]);
       const next: RecordRow[] = [];
-      const saleEvidence = new Map<string, string>(
-        (compliance.saleEvidence || []).map((r: { sale_ts?: string; model?: string; size?: string; evidence_url?: string }) => [
+      const receiptEvidence = new Map<string, string>(
+        (compliance.register || [])
+          .filter((r: { receipt_no?: string; evidence_url?: string }) => r.receipt_no && r.evidence_url)
+          .map((r: { receipt_no?: string; evidence_url?: string }) => [String(r.receipt_no), String(r.evidence_url)])
+      );
+      const saleEvidence = new Map(
+        (compliance.saleEvidence || []).map((r: { sale_ts?: string; model?: string; size?: string; receipt_no?: string; evidence_url?: string }) => [
           `${r.sale_ts}|${r.model}|${r.size}`,
-          r.evidence_url || "",
+          receiptEvidence.get(String(r.receipt_no || "")) || r.evidence_url || "",
         ])
       );
       (analytics.log || []).forEach((r: { ts?: string; action?: string; model?: string; size?: string; note?: string }, index: number) =>
