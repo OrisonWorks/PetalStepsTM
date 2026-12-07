@@ -66,6 +66,9 @@ export function RecordsPanel() {
   const [source, setSource] = useState("all");
   const [period, setPeriod] = useState("");
   const [search, setSearch] = useState("");
+  const [savedView, setSavedView] = useState("all");
+  const [selected, setSelected] = useState<RecordRow | null>(null);
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -111,9 +114,13 @@ export function RecordsPanel() {
     return rows.filter((r) =>
       (source === "all" || r.source === source) &&
       (!period || r.when.slice(0, 7) === period) &&
+      (savedView === "all" ||
+        (savedView === "approval" && ["submitted", "approved"].includes(r.status)) ||
+        (savedView === "evidence" && r.source === "Activity" && r.type === "sold" && !r.evidence) ||
+        (savedView === "month" && r.when.slice(0, 7) === new Date().toISOString().slice(0, 7))) &&
       (!q || [r.when, r.source, r.type, r.description, r.amount, r.status].some((v) => v.toLowerCase().includes(q)))
     );
-  }, [period, rows, search, source]);
+  }, [period, rows, savedView, search, source]);
 
   if (loading) return <p className="rounded-xl bg-white p-5 text-sm text-stone-500">Loading all records…</p>;
   return (
@@ -125,13 +132,30 @@ export function RecordsPanel() {
         <input max={new Date().toISOString().slice(0, 7)} type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className={fieldCls} />
         <button onClick={() => void load()} className="rounded-lg border px-3 py-2 text-sm">Refresh</button>
       </div>
+      <div className="flex flex-wrap gap-1.5">
+        {([["all", "All"], ["month", "This month"], ["approval", "Needs approval"], ["evidence", "Missing evidence"]] as const).map(([key, label]) => (
+          <button key={key} type="button" onClick={() => setSavedView(key)} className={`rounded-full border px-3 py-1 text-xs font-semibold ${savedView === key ? "border-rose-400 bg-rose-50 text-rose-600" : "border-stone-200 text-stone-500"}`}>{label}</button>
+        ))}
+      </div>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <b>{shown.length} records</b>
+        <button onClick={() => downloadCsv("petalsteps-selected-records.csv", shown.filter((_, i) => selectedKeys.includes(`${shown[i].when}-${shown[i].source}-${i}`)))} disabled={!selectedKeys.length} className="text-rose-600 underline disabled:text-stone-300">Export selected ({selectedKeys.length})</button>
         <button onClick={() => downloadCsv("petalsteps-all-records.csv", shown)} className="text-rose-600 underline">CSV</button>
         <button onClick={() => downloadExcel("petalsteps-all-records.xls", shown)} className="text-rose-600 underline">Excel</button>
         <button onClick={() => void downloadPdf("petalsteps-all-records.pdf", shown).catch(() => toast.error("PDF export failed"))} className="text-rose-600 underline">PDF</button>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white"><table className="w-full min-w-[900px] text-left text-sm"><thead><tr className="border-b text-xs text-stone-500"><th className="p-2">When</th><th className="p-2">Source</th><th className="p-2">Type</th><th className="p-2">Description</th><th className="p-2">Amount</th><th className="p-2">Status</th></tr></thead><tbody>{shown.map((r, i) => <tr key={`${r.when}-${r.source}-${i}`} className="border-b last:border-0"><td className="p-2 whitespace-nowrap">{r.when.slice(0, 19)}</td><td className="p-2">{r.source}</td><td className="p-2">{r.type}</td><td className="p-2">{r.description} {r.evidence && <a href={r.evidence} target="_blank" rel="noreferrer" className="text-rose-600 underline">evidence</a>}</td><td className="p-2">{r.amount}</td><td className="p-2 capitalize">{r.status}</td></tr>)}</tbody></table></div>
+      <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white"><table className="w-full min-w-[900px] text-left text-sm"><thead><tr className="border-b text-xs text-stone-500"><th className="p-2"><span className="sr-only">Select</span></th><th className="p-2">When</th><th className="p-2">Source</th><th className="p-2">Type</th><th className="p-2">Description</th><th className="p-2">Amount</th><th className="p-2">Status</th><th className="p-2"></th></tr></thead><tbody>{shown.map((r, i) => { const key = `${r.when}-${r.source}-${i}`; return <tr key={key} className="border-b last:border-0"><td className="p-2"><input type="checkbox" checked={selectedKeys.includes(key)} onChange={() => setSelectedKeys((keys) => keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key])} aria-label={`Select ${r.type} record`} /></td><td className="p-2 whitespace-nowrap">{r.when.slice(0, 19)}</td><td className="p-2">{r.source}</td><td className="p-2">{r.type}</td><td className="p-2">{r.description} {r.evidence && <a href={r.evidence} target="_blank" rel="noreferrer" className="text-rose-600 underline">evidence</a>}</td><td className="p-2">{r.amount}</td><td className="p-2 capitalize">{r.status}</td><td className="p-2"><button type="button" onClick={() => setSelected(r)} className="text-rose-600 underline">Details</button></td></tr>; })}</tbody></table></div>
+      {selected && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-stone-900/30" onClick={() => setSelected(null)}>
+          <aside className="h-full w-full max-w-md overflow-y-auto bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between"><h3 className="text-lg font-semibold text-stone-800">Record details</h3><button type="button" onClick={() => setSelected(null)} className="text-sm text-stone-500">Close</button></div>
+            <dl className="mt-5 space-y-3 text-sm">
+              {Object.entries(selected).map(([key, value]) => key !== "evidence" && <div key={key}><dt className="text-xs font-semibold uppercase tracking-wide text-stone-400">{key}</dt><dd className="mt-1 text-stone-700">{String(value || "—")}</dd></div>)}
+            </dl>
+            {selected.evidence && <a href={selected.evidence} target="_blank" rel="noreferrer" className="mt-5 inline-block rounded-lg bg-rose-500 px-3 py-2 text-sm font-semibold text-white">Open evidence</a>}
+          </aside>
+        </div>
+      )}
     </section>
   );
 }

@@ -302,6 +302,7 @@ Living record of what has been built and how the pieces fit together. **Update t
 - Validation is enforced both in Next.js routes/forms and in the Apps Script writer: dates must be real and non-future, periods must be valid and match dates, money must be finite/non-negative, and receipt/evidence/status/size/product inputs are constrained before writes.
 - Admin optimization keeps the distinctive top menu as the primary navigation, adds sticky horizontal scrolling and accessible active states, a `/` global search for styles/SKUs and section jumps, and a dashboard Action Centre for low stock, missing evidence, and data-read warnings.
 - Admin → Assistant is a protected read-only operational assistant over current analytics, Compliance, and Petty Cash snapshots; it falls back to deterministic answers without an AI provider and cannot perform writes. Optional OpenAI-compatible configuration uses AI_API_KEY, AI_BASE_URL, and AI_MODEL.
+- Records now offers saved operational views, a detail drawer for source/evidence context, safe bulk export selection, and mobile Admin quick actions for Stock, Petty Cash, and Assistant; existing validation, approval, and receipt-photo gates remain unchanged.
 
 ### 2026-10-27 — Sheet inventory + admin foundation (PRs #1–#7)
 
