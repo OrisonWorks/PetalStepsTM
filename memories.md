@@ -303,6 +303,7 @@ Living record of what has been built and how the pieces fit together. **Update t
 - Admin optimization keeps the distinctive top menu as the primary navigation, adds sticky horizontal scrolling and accessible active states, a `/` global search for styles/SKUs and section jumps, and a dashboard Action Centre for low stock, missing evidence, and data-read warnings.
 - Admin → Assistant is a protected read-only operational assistant over current analytics, Compliance, and Petty Cash snapshots; it falls back to deterministic answers without an AI provider and cannot perform writes. Optional OpenAI-compatible configuration uses AI_API_KEY, AI_BASE_URL, and AI_MODEL.
 - Records now offers saved operational views, a detail drawer for source/evidence context, safe bulk export selection, and mobile Admin quick actions for Stock, Petty Cash, and Assistant; existing validation, approval, and receipt-photo gates remain unchanged.
+- Records bulk selection now uses stable record keys across filtering, and the Missing evidence view recognizes linked Compliance sale evidence; mobile Admin content has bottom spacing so the quick-action bar cannot cover stock pagination.
 
 ### 2026-10-27 — Sheet inventory + admin foundation (PRs #1–#7)
 
