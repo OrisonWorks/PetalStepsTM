@@ -157,6 +157,10 @@ export function Lookbook() {
       toast.error("Audio narration is not supported in this browser");
       return;
     }
+    if (!window.speechSynthesis.getVoices().length) {
+      toast.error("Audio narration is unavailable in this browser");
+      return;
+    }
     window.speechSynthesis.cancel();
     if (speaking) {
       setSpeaking(false);
