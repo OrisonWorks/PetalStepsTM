@@ -14,6 +14,7 @@ import { DigestPanel } from "@/components/DigestPanel";
 import { PettyCashPanel } from "@/components/PettyCashPanel";
 import { RecordsPanel } from "@/components/RecordsPanel";
 import { AdminAssistantPanel } from "@/components/AdminAssistantPanel";
+import { AdminAssistantBubble } from "@/components/AdminAssistantBubble";
 
 const CATEGORIES = ["matte", "glossy", "statement", "red-bottom"] as const;
 
@@ -2776,6 +2777,7 @@ export default function AdminPage() {
           </button>
         ))}
       </div>
+      <AdminAssistantBubble />
       {dialog}
     </main>
   );
