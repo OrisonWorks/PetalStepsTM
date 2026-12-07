@@ -146,12 +146,36 @@ const LOOKBOOK = [
 // Editorial strip: tap any shot for a full-size look.
 export function Lookbook() {
   const [open, setOpen] = useState<number | null>(null);
+  const [speaking, setSpeaking] = useState(false);
+  useEffect(() => {
+    if (open !== null) return;
+    window.speechSynthesis?.cancel();
+    setSpeaking(false);
+  }, [open]);
+  const speakCaption = (caption: string) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      toast.error("Audio narration is not supported in this browser");
+      return;
+    }
+    window.speechSynthesis.cancel();
+    if (speaking) {
+      setSpeaking(false);
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(`Petal Steps lookbook. ${caption}.`);
+    utterance.rate = 0.95;
+    utterance.pitch = 1.02;
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = () => setSpeaking(false);
+    setSpeaking(true);
+    window.speechSynthesis.speak(utterance);
+  };
   return (
     <section id="lookbook" className="mx-auto w-[min(1180px,92%)] pb-16">
       <div className="mx-auto mb-8 max-w-xl text-center">
         <Badge variant="soft" className="mb-3">Lookbook</Badge>
         <h2 className="font-display text-4xl font-semibold">The shelves, up close</h2>
-        <p className="mt-2 text-stone-500">Real photos of real stock — tap a shot to see it full size.</p>
+        <p className="mt-2 text-stone-500">Real photos of real stock — tap a shot to see it full size, then listen to its short narration.</p>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {LOOKBOOK.map((shot, i) => (
@@ -172,7 +196,17 @@ export function Lookbook() {
             <>
               <DialogTitle className="sr-only">{LOOKBOOK[open].caption}</DialogTitle>
               <Image src={LOOKBOOK[open].src} alt={LOOKBOOK[open].caption} width={1080} height={1080} className="h-auto w-full" />
-              <p className="px-4 py-3 text-center text-sm text-stone-500">{LOOKBOOK[open].caption}</p>
+              <div className="flex items-center justify-between gap-3 px-4 py-3">
+                <p className="text-sm text-stone-500">{LOOKBOOK[open].caption}</p>
+                <button
+                  type="button"
+                  onClick={() => speakCaption(LOOKBOOK[open].caption)}
+                  aria-pressed={speaking}
+                  className="shrink-0 rounded-full border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                >
+                  {speaking ? "Stop audio" : "Listen"}
+                </button>
+              </div>
             </>
           )}
         </DialogContent>
