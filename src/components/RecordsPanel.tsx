@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 type RecordRow = {
+  key: string;
   when: string;
   source: string;
   type: string;
@@ -79,26 +80,43 @@ export function RecordsPanel() {
         fetch("/api/admin/petty-cash", { cache: "no-store" }).then((r) => r.json()),
       ]);
       const next: RecordRow[] = [];
-      (analytics.log || []).forEach((r: { ts?: string; action?: string; model?: string; size?: string; note?: string }) =>
-        next.push({ when: String(r.ts || ""), source: "Activity", type: String(r.action || ""), description: `${r.model || ""} EU ${r.size || ""} ${r.note || ""}`.trim(), amount: "", status: "" })
+      const saleEvidence = new Map(
+        (compliance.saleEvidence || []).map((r: { sale_ts?: string; model?: string; size?: string; evidence_url?: string }) => [
+          `${r.sale_ts}|${r.model}|${r.size}`,
+          r.evidence_url || "",
+        ])
+      );
+      (analytics.log || []).forEach((r: { ts?: string; action?: string; model?: string; size?: string; note?: string }, index: number) =>
+        next.push({
+          key: `Activity-${index}`,
+          when: String(r.ts || ""),
+          source: "Activity",
+          type: String(r.action || ""),
+          description: `${r.model || ""} EU ${r.size || ""} ${r.note || ""}`.trim(),
+          amount: "",
+          status: "",
+          evidence: String(r.action || "").toLowerCase() === "sold"
+            ? saleEvidence.get(`${r.ts}|${r.model}|${r.size}`) || undefined
+            : undefined,
+        })
       );
       (analytics.receipts || []).forEach((r: { date?: string; no?: string; client?: string; amount?: string | number; items?: string }) =>
-        next.push({ when: String(r.date || ""), source: "Receipts", type: "receipt", description: `${r.no || ""} · ${r.client || ""} · ${r.items || ""}`.trim(), amount: r.amount == null ? "" : `K${r.amount}`, status: "issued" })
+        next.push({ key: `Receipts-${next.length}`, when: String(r.date || ""), source: "Receipts", type: "receipt", description: `${r.no || ""} · ${r.client || ""} · ${r.items || ""}`.trim(), amount: r.amount == null ? "" : `K${r.amount}`, status: "issued" })
       );
       (compliance.register || []).forEach((r: { issue_date?: string; receipt_no?: string; client?: string; amount?: string | number; status?: string; evidence_url?: string }) =>
-        next.push({ when: String(r.issue_date || ""), source: "Compliance", type: "physical receipt", description: `${r.receipt_no || ""} · ${r.client || ""}`.trim(), amount: r.amount == null ? "" : `K${r.amount}`, status: String(r.status || ""), evidence: r.evidence_url })
+        next.push({ key: `Compliance-${next.length}`, when: String(r.issue_date || ""), source: "Compliance", type: "physical receipt", description: `${r.receipt_no || ""} · ${r.client || ""}`.trim(), amount: r.amount == null ? "" : `K${r.amount}`, status: String(r.status || ""), evidence: r.evidence_url })
       );
       (compliance.exceptions || []).forEach((r: { created_ts?: string; type?: string; receipt_no?: string; details?: string; status?: string }) =>
-        next.push({ when: String(r.created_ts || ""), source: "Compliance", type: "exception", description: `${r.type || ""} ${r.receipt_no || ""} ${r.details || ""}`.trim(), amount: "", status: String(r.status || "") })
+        next.push({ key: `Compliance-${next.length}`, when: String(r.created_ts || ""), source: "Compliance", type: "exception", description: `${r.type || ""} ${r.receipt_no || ""} ${r.details || ""}`.trim(), amount: "", status: String(r.status || "") })
       );
       (compliance.reconciliations || []).forEach((r: { date?: string; difference?: string; status?: string; notes?: string }) =>
-        next.push({ when: String(r.date || ""), source: "Compliance", type: "daily reconciliation", description: String(r.notes || ""), amount: r.difference ? `K${r.difference}` : "", status: String(r.status || "") })
+        next.push({ key: `Compliance-${next.length}`, when: String(r.date || ""), source: "Compliance", type: "daily reconciliation", description: String(r.notes || ""), amount: r.difference ? `K${r.difference}` : "", status: String(r.status || "") })
       );
       (petty.entries || []).forEach((r: { date?: string; type?: string; category?: string; payee?: string; amount?: string | number; status?: string; receipt_url?: string }) =>
-        next.push({ when: String(r.date || ""), source: "Petty Cash", type: String(r.type || ""), description: `${r.category || ""} · ${r.payee || ""}`.trim(), amount: r.amount == null ? "" : `K${r.amount}`, status: String(r.status || ""), evidence: r.receipt_url })
+        next.push({ key: `Petty Cash-${next.length}`, when: String(r.date || ""), source: "Petty Cash", type: String(r.type || ""), description: `${r.category || ""} · ${r.payee || ""}`.trim(), amount: r.amount == null ? "" : `K${r.amount}`, status: String(r.status || ""), evidence: r.receipt_url })
       );
       (petty.reconciliations || []).forEach((r: { date?: string; difference?: string; status?: string; notes?: string }) =>
-        next.push({ when: String(r.date || ""), source: "Petty Cash", type: "cash reconciliation", description: String(r.notes || ""), amount: r.difference ? `K${r.difference}` : "", status: String(r.status || "") })
+        next.push({ key: `Petty Cash-${next.length}`, when: String(r.date || ""), source: "Petty Cash", type: "cash reconciliation", description: String(r.notes || ""), amount: r.difference ? `K${r.difference}` : "", status: String(r.status || "") })
       );
       setRows(next.sort((a, b) => b.when.localeCompare(a.when)));
     } catch (e) {
@@ -116,7 +134,7 @@ export function RecordsPanel() {
       (!period || r.when.slice(0, 7) === period) &&
       (savedView === "all" ||
         (savedView === "approval" && ["submitted", "approved"].includes(r.status)) ||
-        (savedView === "evidence" && r.source === "Activity" && r.type === "sold" && !r.evidence) ||
+        (savedView === "evidence" && r.source === "Activity" && r.type.toLowerCase() === "sold" && !r.evidence) ||
         (savedView === "month" && r.when.slice(0, 7) === new Date().toISOString().slice(0, 7))) &&
       (!q || [r.when, r.source, r.type, r.description, r.amount, r.status].some((v) => v.toLowerCase().includes(q)))
     );
@@ -139,12 +157,12 @@ export function RecordsPanel() {
       </div>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <b>{shown.length} records</b>
-        <button onClick={() => downloadCsv("petalsteps-selected-records.csv", shown.filter((_, i) => selectedKeys.includes(`${shown[i].when}-${shown[i].source}-${i}`)))} disabled={!selectedKeys.length} className="text-rose-600 underline disabled:text-stone-300">Export selected ({selectedKeys.length})</button>
+        <button onClick={() => downloadCsv("petalsteps-selected-records.csv", shown.filter((r) => selectedKeys.includes(r.key)))} disabled={!selectedKeys.length} className="text-rose-600 underline disabled:text-stone-300">Export selected ({selectedKeys.length})</button>
         <button onClick={() => downloadCsv("petalsteps-all-records.csv", shown)} className="text-rose-600 underline">CSV</button>
         <button onClick={() => downloadExcel("petalsteps-all-records.xls", shown)} className="text-rose-600 underline">Excel</button>
         <button onClick={() => void downloadPdf("petalsteps-all-records.pdf", shown).catch(() => toast.error("PDF export failed"))} className="text-rose-600 underline">PDF</button>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white"><table className="w-full min-w-[900px] text-left text-sm"><thead><tr className="border-b text-xs text-stone-500"><th className="p-2"><span className="sr-only">Select</span></th><th className="p-2">When</th><th className="p-2">Source</th><th className="p-2">Type</th><th className="p-2">Description</th><th className="p-2">Amount</th><th className="p-2">Status</th><th className="p-2"></th></tr></thead><tbody>{shown.map((r, i) => { const key = `${r.when}-${r.source}-${i}`; return <tr key={key} className="border-b last:border-0"><td className="p-2"><input type="checkbox" checked={selectedKeys.includes(key)} onChange={() => setSelectedKeys((keys) => keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key])} aria-label={`Select ${r.type} record`} /></td><td className="p-2 whitespace-nowrap">{r.when.slice(0, 19)}</td><td className="p-2">{r.source}</td><td className="p-2">{r.type}</td><td className="p-2">{r.description} {r.evidence && <a href={r.evidence} target="_blank" rel="noreferrer" className="text-rose-600 underline">evidence</a>}</td><td className="p-2">{r.amount}</td><td className="p-2 capitalize">{r.status}</td><td className="p-2"><button type="button" onClick={() => setSelected(r)} className="text-rose-600 underline">Details</button></td></tr>; })}</tbody></table></div>
+      <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white"><table className="w-full min-w-[900px] text-left text-sm"><thead><tr className="border-b text-xs text-stone-500"><th className="p-2"><span className="sr-only">Select</span></th><th className="p-2">When</th><th className="p-2">Source</th><th className="p-2">Type</th><th className="p-2">Description</th><th className="p-2">Amount</th><th className="p-2">Status</th><th className="p-2"></th></tr></thead><tbody>{shown.map((r) => { const key = r.key; return <tr key={key} className="border-b last:border-0"><td className="p-2"><input type="checkbox" checked={selectedKeys.includes(key)} onChange={() => setSelectedKeys((keys) => keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key])} aria-label={`Select ${r.type} record`} /></td><td className="p-2 whitespace-nowrap">{r.when.slice(0, 19)}</td><td className="p-2">{r.source}</td><td className="p-2">{r.type}</td><td className="p-2">{r.description} {r.evidence && <a href={r.evidence} target="_blank" rel="noreferrer" className="text-rose-600 underline">evidence</a>}</td><td className="p-2">{r.amount}</td><td className="p-2 capitalize">{r.status}</td><td className="p-2"><button type="button" onClick={() => setSelected(r)} className="text-rose-600 underline">Details</button></td></tr>; })}</tbody></table></div>
       {selected && (
         <div className="fixed inset-0 z-50 flex justify-end bg-stone-900/30" onClick={() => setSelected(null)}>
           <aside className="h-full w-full max-w-md overflow-y-auto bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
