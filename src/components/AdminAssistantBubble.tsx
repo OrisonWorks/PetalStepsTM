@@ -22,10 +22,10 @@ export function AdminAssistantBubble() {
         return;
       }
       if (event.key !== "Tab") return;
-      const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
+      const focusable = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(
         "button, input, textarea, select, a[href], [tabindex]:not([tabindex='-1'])"
-      );
-      if (!focusable?.length) return;
+      ) || []).filter((element) => !element.hasAttribute("disabled"));
+      if (!focusable.length) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
       if (event.shiftKey && document.activeElement === first) {
