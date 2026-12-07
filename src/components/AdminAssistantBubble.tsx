@@ -1,25 +1,52 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminAssistantPanel } from "@/components/AdminAssistantPanel";
 
 export function AdminAssistantBubble() {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  const close = useCallback(() => {
+    setOpen(false);
+    requestAnimationFrame(() => triggerRef.current?.focus());
+  }, []);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
+        "button, input, textarea, select, a[href], [tabindex]:not([tabindex='-1'])"
+      );
+      if (!focusable?.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener("keydown", onKeyDown);
+    requestAnimationFrame(() => dialogRef.current?.querySelector<HTMLElement>("button")?.focus());
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open]);
+  }, [close, open]);
 
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
+        ref={triggerRef}
         aria-label="Open admin assistant"
         className="fixed bottom-20 right-4 z-40 flex items-center gap-2 rounded-full bg-violet-600 px-4 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-violet-700 focus:outline-none focus:ring-2 focus:ring-violet-300 focus:ring-offset-2 md:bottom-5"
       >
@@ -30,9 +57,10 @@ export function AdminAssistantBubble() {
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-stone-900/30 p-3 sm:items-center"
           role="presentation"
-          onClick={() => setOpen(false)}
+          onClick={close}
         >
           <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="admin-assistant-bubble-title"
@@ -42,7 +70,7 @@ export function AdminAssistantBubble() {
             <div className="mb-2 flex justify-end">
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={close}
                 className="rounded-full bg-white px-3 py-1 text-sm font-semibold text-stone-600 shadow"
               >
                 Close
