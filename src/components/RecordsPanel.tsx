@@ -80,7 +80,7 @@ export function RecordsPanel() {
         fetch("/api/admin/petty-cash", { cache: "no-store" }).then((r) => r.json()),
       ]);
       const next: RecordRow[] = [];
-      const saleEvidence = new Map(
+      const saleEvidence = new Map<string, string>(
         (compliance.saleEvidence || []).map((r: { sale_ts?: string; model?: string; size?: string; evidence_url?: string }) => [
           `${r.sale_ts}|${r.model}|${r.size}`,
           r.evidence_url || "",
