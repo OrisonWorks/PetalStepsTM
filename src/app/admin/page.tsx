@@ -1331,7 +1331,7 @@ function Kpi({ label, value, hint }: { label: string; value: string | number; hi
 function DashboardPanel({ products, analytics, go }: {
   products: Product[];
   analytics: ReturnType<typeof useAnalytics>;
-  go: (v: "dashboard" | "stock" | "analytics" | "reports" | "add" | "list" | "activity") => void | Promise<void>;
+  go: (v: "dashboard" | "stock" | "analytics" | "reports" | "add" | "list" | "activity" | "compliance") => void | Promise<void>;
 }) {
   const { data, loading, reload } = analytics;
   const [days, setDays] = useState(1);
@@ -1354,6 +1354,15 @@ function DashboardPanel({ products, analytics, go }: {
   const deadStock = data && data.logSupported !== false
     ? products.filter((p) => totalPairs(p) > 0 && !soldModels.has(p.sku))
     : [];
+  const missingEvidence = log.filter((r) =>
+    r.action === "sold" && !/receipt/i.test(String(r.note || ""))
+  ).length;
+  const attention = [
+    lowStock.length > 0 ? `${lowStock.length} style${lowStock.length === 1 ? "" : "s"} low on stock` : "",
+    missingEvidence > 0 ? `${missingEvidence} sale${missingEvidence === 1 ? "" : "s"} missing receipt evidence` : "",
+    data && !data.receiptsSupported ? "Receipt analytics need the latest writer" : "",
+    data && (data.logSupported === false || data.subsSupported === false) ? "Some sheet reads failed" : "",
+  ].filter(Boolean);
 
   return (
     <div className="space-y-4">
@@ -1381,6 +1390,35 @@ function DashboardPanel({ products, analytics, go }: {
           Some sheet reads failed — figures below may be incomplete. Try Refresh data.
         </p>
       )}
+      <section className="rounded-2xl border border-rose-100 bg-rose-50/60 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-rose-500">Action centre</p>
+            <h3 className="mt-1 font-semibold text-stone-800">
+              {attention.length ? `${attention.length} item${attention.length === 1 ? "" : "s"} need attention` : "Everything is on track"}
+            </h3>
+          </div>
+          <button onClick={reload} className="rounded-full border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-600 hover:border-rose-400">
+            Refresh
+          </button>
+        </div>
+        {attention.length > 0 ? (
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            {attention.map((item) => (
+              <li key={item} className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2 text-sm text-stone-600">
+                <span>{item}</span>
+                {item.includes("evidence") ? (
+                  <button onClick={() => go("compliance")} className="shrink-0 font-semibold text-rose-500">Open →</button>
+                ) : item.includes("stock") ? (
+                  <button onClick={() => go("stock")} className="shrink-0 font-semibold text-rose-500">Open →</button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-sm text-stone-500">No low-stock, evidence, or data-read alerts were detected.</p>
+        )}
+      </section>
       <div className="grid gap-3 lg:grid-cols-2">
         <div className="rounded-2xl border border-rose-100 bg-white p-4">
           <div className="flex items-center justify-between">
@@ -2282,6 +2320,7 @@ export default function AdminPage() {
   const [editDirty, setEditDirty] = useState(false);
   const [stockFilter, setStockFilter] = useState<"all" | "low" | "out" | "hidden" | "matte" | "glossy" | "statement" | "red-bottom">("all");
   const [stockSearch, setStockSearch] = useState("");
+  const [adminSearch, setAdminSearch] = useState("");
   const [view, setView] = useState<"dashboard" | "stock" | "analytics" | "reports" | "records" | "compliance" | "petty-cash" | "digest" | "add" | "list" | "newsletter" | "leads" | "activity">("dashboard");
   const analytics = useAnalytics();
 
@@ -2290,6 +2329,17 @@ export default function AdminPage() {
     const data = await res.json();
     setProducts(data.products || []);
     setSource(data.source || "");
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName || "")) {
+        event.preventDefault();
+        document.getElementById("admin-global-search")?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   useEffect(() => {
@@ -2505,12 +2555,14 @@ export default function AdminPage() {
           Sign out
         </button>
       </div>
-      <nav className="mt-4 flex flex-wrap gap-2">
+      <nav aria-label="Admin sections" className="sticky top-2 z-20 mt-4 flex gap-2 overflow-x-auto rounded-2xl border border-rose-100 bg-white/90 p-2 shadow-sm backdrop-blur">
         {(["dashboard", "stock", "analytics", "add", "reports", "records", "compliance", "petty-cash", "digest", "list", "newsletter", "leads", "activity"] as const).map((v) => (
           <button
             key={v}
+            type="button"
             onClick={() => goView(v)}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold capitalize ${
+            aria-current={view === v ? "page" : undefined}
+            className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold capitalize transition-colors ${
               view === v ? "bg-rose-500 text-white" : "bg-stone-100 text-stone-600 hover:bg-stone-200"
             }`}
           >
@@ -2518,6 +2570,40 @@ export default function AdminPage() {
           </button>
         ))}
       </nav>
+      <div className="relative mt-3">
+        <label htmlFor="admin-global-search" className="sr-only">Search admin records</label>
+        <input
+          id="admin-global-search"
+          type="search"
+          value={adminSearch}
+          onChange={(e) => setAdminSearch(e.target.value)}
+          placeholder="Search styles, SKUs, or jump to a section… (press /)"
+          className="w-full rounded-xl border border-rose-100 bg-white px-4 py-2.5 pr-16 text-sm outline-none focus:border-rose-300"
+        />
+        <span className="pointer-events-none absolute right-3 top-2.5 rounded border border-stone-200 px-1.5 py-0.5 text-[10px] font-bold text-stone-400">/</span>
+        {adminSearch.trim() && (
+          <div className="absolute inset-x-0 top-full z-30 mt-1 rounded-xl border border-rose-100 bg-white p-2 shadow-xl">
+            <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-stone-400">Matching styles</p>
+            {products.filter((p) => `${p.name} ${p.sku} ${p.color || ""}`.toLowerCase().includes(adminSearch.trim().toLowerCase())).slice(0, 6).map((p) => (
+              <button
+                key={p.sku}
+                type="button"
+                onClick={() => { setStockSearch(p.sku); setStockFilter("all"); setAdminSearch(""); setView("stock"); }}
+                className="flex w-full items-center justify-between rounded-lg px-2 py-2 text-left text-sm hover:bg-rose-50"
+              >
+                <span className="font-semibold text-stone-700">{p.name}</span>
+                <span className="text-xs text-stone-400">{p.sku}</span>
+              </button>
+            ))}
+            <p className="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-stone-400">Jump to</p>
+            {(["records", "compliance", "petty-cash", "reports", "digest"] as const).filter((v) => v.replace("-", " ").includes(adminSearch.trim().toLowerCase())).map((v) => (
+              <button key={v} type="button" onClick={() => { setAdminSearch(""); setView(v); }} className="block w-full rounded-lg px-2 py-2 text-left text-sm capitalize hover:bg-rose-50">
+                Open {v.replace("-", " ")} →
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       {view === "dashboard" && (
         <div className="mt-6"><DashboardPanel products={products} analytics={analytics} go={goView} /></div>
       )}
