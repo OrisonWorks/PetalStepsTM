@@ -2544,7 +2544,7 @@ export default function AdminPage() {
   }
 
   return (
-    <main id="main" tabIndex={-1} className="mx-auto w-[min(1180px,94%)] py-8">
+    <main id="main" tabIndex={-1} className="mx-auto w-[min(1180px,94%)] py-8 pb-24 md:pb-8">
       <div className="flex items-center gap-3">
         <Image src="/brand/logo.jpg" alt="Petal Steps" width={1080} height={1080} className="h-10 w-10 rounded-full" />
         <h1 className="font-script text-3xl text-rose-500">Stock admin</h1>
@@ -2769,6 +2769,13 @@ export default function AdminPage() {
         ))}
         <Pager page={stockPg.page} pages={stockPg.pages} onPage={(p) => void goStockPage(p)} />
       </div>}
+      <div className="fixed inset-x-3 bottom-3 z-30 flex gap-2 rounded-2xl border border-rose-100 bg-white/95 p-2 shadow-xl backdrop-blur md:hidden">
+        {([["stock", "Stock"], ["petty-cash", "Cash"], ["assistant", "Ask"]] as const).map(([target, label]) => (
+          <button key={target} type="button" onClick={() => void goView(target)} className={`flex-1 rounded-xl px-3 py-2 text-xs font-bold ${view === target ? "bg-rose-500 text-white" : "bg-stone-100 text-stone-600"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
       {dialog}
     </main>
   );
