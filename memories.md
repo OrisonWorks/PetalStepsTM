@@ -300,6 +300,7 @@ Living record of what has been built and how the pieces fit together. **Update t
 - Daily, weekly, and monthly digest emails include petty-cash paid/reconciled totals and pending-entry totals for the configured recipients.
 - Admin → Records is the unified searchable records hub; exports are available as CSV, Excel-compatible `.xls`, and PDF while source-of-truth records remain in the connected Google Sheet.
 - Validation is enforced both in Next.js routes/forms and in the Apps Script writer: dates must be real and non-future, periods must be valid and match dates, money must be finite/non-negative, and receipt/evidence/status/size/product inputs are constrained before writes.
+- Admin optimization keeps the distinctive top menu as the primary navigation, adds sticky horizontal scrolling and accessible active states, a `/` global search for styles/SKUs and section jumps, and a dashboard Action Centre for low stock, missing evidence, and data-read warnings.
 
 ### 2026-10-27 — Sheet inventory + admin foundation (PRs #1–#7)
 
