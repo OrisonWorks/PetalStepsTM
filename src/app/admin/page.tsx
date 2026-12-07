@@ -2544,7 +2544,7 @@ export default function AdminPage() {
   }
 
   return (
-    <main id="main" tabIndex={-1} className="mx-auto w-[min(1180px,94%)] py-8">
+    <main id="main" tabIndex={-1} className="mx-auto w-[min(1180px,94%)] py-8 pb-24 md:pb-8">
       <div className="flex items-center gap-3">
         <Image src="/brand/logo.jpg" alt="Petal Steps" width={1080} height={1080} className="h-10 w-10 rounded-full" />
         <h1 className="font-script text-3xl text-rose-500">Stock admin</h1>
