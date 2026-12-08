@@ -34,7 +34,13 @@ export async function GET() {
       { cache: "no-store" }
     );
     const data = await res.json().catch(() => ({}));
-    return NextResponse.json(data, { status: data.ok ? 200 : 502 });
+    if (!data.ok) return NextResponse.json(data, { status: 502 });
+    const calendarRes = await fetch(
+      `${config.url}?token=${encodeURIComponent(config.token)}&kind=complianceCalendar`,
+      { cache: "no-store" }
+    );
+    const calendar = await calendarRes.json().catch(() => ({}));
+    return NextResponse.json({ ...data, calendar: calendar.entries || [] }, { status: 200 });
   } catch {
     return NextResponse.json({ ok: false, error: "Writer unreachable" }, { status: 502 });
   }
@@ -45,7 +51,7 @@ export async function POST(req: Request) {
   if (!config) return NextResponse.json({ ok: false, error: "Unauthorized or not configured" }, { status: 401 });
   const body = await req.json().catch(() => ({}));
   const action = String(body.action || "").trim();
-  if (!["updateDigestSettings", "sendDigestTest"].includes(action)) {
+  if (!["updateDigestSettings", "sendDigestTest", "upsertComplianceCalendar"].includes(action)) {
     return NextResponse.json({ ok: false, error: "Unsupported digest action" }, { status: 400 });
   }
   try {

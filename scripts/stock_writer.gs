@@ -118,6 +118,8 @@ function doPost(e) {
       return updateDigestSettings(body, out);
     if (body.action === "sendDigestTest")
       return sendDigestTest(body, out);
+    if (body.action === "upsertComplianceCalendar")
+      return upsertComplianceCalendar(body, out);
 
     const model = String(body.model || "").trim();
     const size = Number(body.size);
@@ -592,6 +594,10 @@ function ensureComplianceSheets_(ss) {
   getOrCreate_(ss, "SALE_EVIDENCE", [
     "ID", "SALE_TS", "MODEL", "SIZE", "RECEIPT_NO",
     "EVIDENCE_URL", "NOTES", "CREATED_TS"
+  ]);
+  getOrCreate_(ss, "COMPLIANCE_CALENDAR", [
+    "ID", "OBLIGATION", "AUTHORITY", "FREQUENCY", "DUE_DATE", "APPLIES",
+    "OWNER", "STATUS", "NOTES", "EVIDENCE_URL", "CREATED_TS", "UPDATED_TS"
   ]);
 }
 
@@ -1714,6 +1720,10 @@ function doGet(e) {
         dailyEnabled: digestTriggerEnabled_("dailyDigest"),
       });
     }
+    if (kind === "complianceCalendar") {
+      ensureComplianceSheets_(ss);
+      return out({ ok: true, entries: sheetRows_(ss, "COMPLIANCE_CALENDAR") });
+    }
     return out({ ok: false, error: "unknown kind" });
   } catch (err) {
     return out({ ok: false, error: String(err) });
@@ -1748,6 +1758,7 @@ function dailyDigest() {
     0
   );
   const pettyCash = pettyCashDigest_(ss, today, today);
+  const compliance = complianceCalendarDigest_(ss, today, 30);
   const text =
     "Petal Steps — " +
     today +
@@ -1764,6 +1775,7 @@ function dailyDigest() {
     "\nRestocks: " +
     restock.length +
     "\n\n" + pettyCash +
+    "\n\n" + compliance +
     "\n\n— Petal Steps shop";
   MailApp.sendEmail(
     reportEmail_(),
@@ -1903,6 +1915,7 @@ function sendRollup_(ss, fromDay, toDay, subject) {
     0
   );
   const pettyCash = pettyCashDigest_(ss, fromDay, toDay);
+  const compliance = complianceCalendarDigest_(ss, toDay, 30);
   const text =
     "Petal Steps — " + fromDay + " to " + toDay +
     "\n\nPairs marked sold: " + sales.length +
@@ -1912,8 +1925,33 @@ function sendRollup_(ss, fromDay, toDay, subject) {
     "\nReceipts issued: " + receipts.length + " (K" + receiptsTotal.toLocaleString() + ")" +
     "\nInterest taps on WhatsApp order: " + interest.length +
     "\n\n" + pettyCash +
+    "\n\n" + compliance +
     "\n\n— Petal Steps shop";
   MailApp.sendEmail(reportEmail_(), "Petal Steps — " + subject, text);
+}
+
+function complianceCalendarDigest_(ss, fromDay, daysAhead) {
+  ensureComplianceSheets_(ss);
+  const entries = sheetRows_(ss, "COMPLIANCE_CALENDAR").filter((r) =>
+    String(r.applies || "").toLowerCase() !== "no" &&
+    String(r.status || "").toLowerCase() !== "not_applicable" &&
+    String(r.status || "").toLowerCase() !== "filed"
+  );
+  const start = new Date(fromDay + "T00:00:00Z");
+  const end = new Date(start.getTime() + daysAhead * 864e5);
+  const lines = entries
+    .map((r) => ({ r, due: new Date(String(r.due_date || "") + "T00:00:00Z") }))
+    .filter((x) => !isNaN(x.due.getTime()) && x.due <= end)
+    .sort((a, b) => a.due - b.due)
+    .map((x) => {
+      const due = String(x.r.due_date);
+      const overdue = due < fromDay;
+      return "  " + (overdue ? "OVERDUE — " : "") + x.r.obligation + " — due " + due +
+        (x.r.owner ? " (" + x.r.owner + ")" : "");
+    });
+  return lines.length
+    ? "Compliance calendar reminders (next " + daysAhead + " days)\n" + lines.join("\n")
+    : "Compliance calendar reminders\n  None due or overdue in the next " + daysAhead + " days";
 }
 
 function pettyCashDigest_(ss, fromDay, toDay) {
@@ -2073,15 +2111,67 @@ function updateDigestSettings(body, out) {
   }
 }
 
+function upsertComplianceCalendar(body, out) {
+  const fields = body.fields || {};
+  const id = String(fields.id || "").trim();
+  const obligation = String(fields.obligation || "").trim();
+  const authority = String(fields.authority || "").trim();
+  const frequency = String(fields.frequency || "").trim();
+  const dueDate = String(fields.dueDate || "").trim();
+  const applies = fields.applies !== false;
+  const owner = String(fields.owner || "").trim();
+  const status = String(fields.status || "open").trim().toLowerCase();
+  const notes = safe_(String(fields.notes || "")).slice(0, 500);
+  const evidenceUrl = String(fields.evidenceUrl || "").trim();
+  if (!obligation || obligation.length > 100 || authority.length > 80 ||
+      !["monthly", "quarterly", "annual", "once-off"].includes(frequency) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(dueDate) ||
+      isNaN(new Date(dueDate + "T00:00:00Z").getTime()) ||
+      Utilities.formatDate(new Date(dueDate + "T00:00:00Z"), "UTC", "yyyy-MM-dd") !== dueDate ||
+      !["open", "filed", "not_applicable"].includes(status) ||
+      owner.length > 80 || !/^$|https?:\/\/\S+$/i.test(evidenceUrl)) {
+    return out({ ok: false, error: "invalid compliance calendar entry" });
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return out({ ok: false, error: "busy" });
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    ensureComplianceSheets_(ss);
+    const sheet = ss.getSheetByName("COMPLIANCE_CALENDAR");
+    const data = sheet.getDataRange().getValues();
+    const headers = data[0].map((h) => String(h).trim().toLowerCase());
+    const idCol = headers.indexOf("id");
+    const now = new Date();
+    const row = [
+      id || id_(), obligation, authority, frequency, dueDate, applies ? "yes" : "no",
+      owner, status, notes, evidenceUrl, now, now
+    ];
+    let found = -1;
+    if (id) for (let i = 1; i < data.length; i++)
+      if (String(data[i][idCol]) === id) { found = i + 1; break; }
+    if (found > 0) {
+      sheet.getRange(found, 1, 1, row.length).setValues([row]);
+    } else {
+      sheet.appendRow(row);
+    }
+    return out({ ok: true, entry: { id: row[0], obligation, authority, frequency, due_date: dueDate, applies: applies ? "yes" : "no", owner, status, notes, evidence_url: evidenceUrl } });
+  } finally {
+    SpreadsheetApp.flush();
+    lock.releaseLock();
+  }
+}
+
 function sendDigestTest(body, out) {
   const recipients = reportEmails_();
   if (!recipients) return out({ ok: false, error: "configure digest recipients first" });
   const now = new Date();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
   MailApp.sendEmail(
     recipients,
     "Petal Steps — digest test",
     "This confirms that Petal Steps digest emails are configured correctly.\n\nSent: " +
-      now.toISOString()
+      now.toISOString() + "\n\n" + complianceCalendarDigest_(ss, today, 30)
   );
   return out({ ok: true, reportEmails: recipients });
 }
