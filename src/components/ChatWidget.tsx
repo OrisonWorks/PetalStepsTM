@@ -85,6 +85,14 @@ function reply(raw: string, products: ClientProduct[], pendingSize?: number | nu
   return { text: "I'm best at stock, prices, payment and delivery questions — for anything else our WhatsApp has you covered.", link: { label: "Chat on WhatsApp", href: WA_QUESTION } };
 }
 
+function questionTopic(question: string) {
+  if (/pay|airtel|mtn|fnb|ewallet|money|deposit|proof/.test(question)) return "payment";
+  if (/deliver|courier|yango|lusaka|location|collect/.test(question)) return "delivery";
+  if (/stock|size|available|have|left|eu/.test(question)) return "stock";
+  if (/return|exchange|refund|complaint/.test(question)) return "returns";
+  return "other";
+}
+
 const QUICK = ["How do I order?", "Payment options", "Delivery in Lusaka", "How long do you hold orders?"];
 
 export function ChatWidget({ products }: { products: ClientProduct[] }) {
@@ -103,6 +111,16 @@ export function ChatWidget({ products }: { products: ClientProduct[] }) {
     const t = text.trim();
     if (!t) return;
     const r = reply(t, products, pendingSizeRef.current);
+    fetch("/api/log-question", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        question: t,
+        topic: questionTopic(t),
+        answered: !/best at stock|anything else.*whatsapp/i.test(r.text),
+      }),
+      keepalive: true,
+    }).catch(() => {});
     pendingSizeRef.current = r.pendingSize ?? null;
     setMsgs((m) => [...m, { from: "user", text: t }, { from: "bot" as const, text: r.text, link: r.link }]);
     setInput("");

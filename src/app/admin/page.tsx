@@ -37,6 +37,7 @@ type AnalyticsData = {
   receiptsSupported: boolean;
   logSupported: boolean;
   subsSupported: boolean;
+  outcomes?: { interestToSaleRate: number; openLeads: number; questions: number; paymentQuestions: number; unansweredQuestions: number };
 };
 
 // One shared fetch of log + receipts + subscribers for every admin panel.
@@ -56,6 +57,7 @@ function useAnalytics() {
           receiptsSupported: json.receiptsSupported === true,
           logSupported: json.logSupported !== false,
           subsSupported: json.subsSupported !== false,
+          outcomes: json.outcomes,
         });
       } else {
         setData(null);
@@ -1333,7 +1335,7 @@ function Kpi({ label, value, hint }: { label: string; value: string | number; hi
 function DashboardPanel({ products, analytics, go }: {
   products: Product[];
   analytics: ReturnType<typeof useAnalytics>;
-  go: (v: "dashboard" | "stock" | "analytics" | "reports" | "add" | "list" | "activity" | "compliance") => void | Promise<void>;
+  go: (v: "dashboard" | "stock" | "analytics" | "reports" | "add" | "list" | "activity" | "compliance" | "leads" | "assistant") => void | Promise<void>;
 }) {
   const { data, loading, reload } = analytics;
   const [days, setDays] = useState(1);
@@ -1359,9 +1361,17 @@ function DashboardPanel({ products, analytics, go }: {
   const missingEvidence = log.filter((r) =>
     r.action === "sold" && !/receipt/i.test(String(r.note || ""))
   ).length;
+  const productBySku = new Map(products.map((p) => [p.sku, p]));
+  const unmetDemand = log.filter((r) => {
+    if (r.action !== "interest") return false;
+    const p = productBySku.get(r.model);
+    return !p || !(p.stock[Number(r.size)] || 0);
+  }).length;
   const attention = [
     lowStock.length > 0 ? `${lowStock.length} style${lowStock.length === 1 ? "" : "s"} low on stock` : "",
     missingEvidence > 0 ? `${missingEvidence} sale${missingEvidence === 1 ? "" : "s"} missing receipt evidence` : "",
+    unmetDemand > 0 ? `${unmetDemand} interest tap${unmetDemand === 1 ? "" : "s"} need stock attention` : "",
+    data?.outcomes?.unansweredQuestions ? `${data.outcomes.unansweredQuestions} customer question${data.outcomes.unansweredQuestions === 1 ? "" : "s"} need an answer` : "",
     data && !data.receiptsSupported ? "Receipt analytics need the latest writer" : "",
     data && (data.logSupported === false || data.subsSupported === false) ? "Some sheet reads failed" : "",
   ].filter(Boolean);
@@ -1381,6 +1391,12 @@ function DashboardPanel({ products, analytics, go }: {
         <Kpi label={`Pairs sold — ${rangeLabel}`} value={logOk ? soldR : "—"} hint={logOk ? undefined : "log read failed"} />
         <Kpi label={`Order taps — ${rangeLabel}`} value={logOk ? tapsR : "—"} hint={logOk ? "WhatsApp orders opened" : "log read failed"} />
         <Kpi label={`Est. revenue — ${rangeLabel}`} value={logOk ? `K${revR.toLocaleString()}` : "—"} hint={logOk ? "pairs sold × sale price" : "log read failed"} />
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi label="Interest → sale" value={data?.outcomes ? `${data.outcomes.interestToSaleRate}%` : "—"} hint="logged taps compared with sales" />
+        <Kpi label="Open follow-ups" value={data?.outcomes?.openLeads ?? "—"} hint="leads not converted or closed" />
+        <Kpi label="Unanswered questions" value={data?.outcomes?.unansweredQuestions ?? "—"} hint="chat questions needing an FAQ or human answer" />
+        <Kpi label="Payment questions" value={data?.outcomes?.paymentQuestions ?? "—"} hint="payment-help demand" />
       </div>
       {data && !data.receiptsSupported && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
@@ -1411,6 +1427,10 @@ function DashboardPanel({ products, analytics, go }: {
                 <span>{item}</span>
                 {item.includes("evidence") ? (
                   <button onClick={() => go("compliance")} className="shrink-0 font-semibold text-rose-500">Open →</button>
+                ) : item.includes("follow-up") ? (
+                  <button onClick={() => go("leads")} className="shrink-0 font-semibold text-rose-500">Open →</button>
+                ) : item.includes("question") || item.includes("payment") ? (
+                  <button onClick={() => go("assistant")} className="shrink-0 font-semibold text-rose-500">Open →</button>
                 ) : item.includes("stock") ? (
                   <button onClick={() => go("stock")} className="shrink-0 font-semibold text-rose-500">Open →</button>
                 ) : null}
@@ -1817,7 +1837,7 @@ function RepeatersTable({ repeaters }: { repeaters: [string, { name: string; cou
   );
 }
 
-type Lead = { model: string; size: string; taps: number; lastTs: string; who?: string; phone?: string };
+type Lead = { model: string; size: string; taps: number; lastTs: string; who?: string; phone?: string; status?: string; followupTs?: string };
 
 // Order taps that never became a sale — unfilled demand to follow up on
 // or restock. Matches each lead to its product for name + stock status.
@@ -1825,6 +1845,7 @@ function LeadsPanel({ products }: { products: Product[] }) {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [show, setShow] = useState<"all" | "stocked" | "restock">("all");
+  const [status, setStatus] = useState<"all" | "open" | "contacted" | "waiting" | "converted" | "closed">("all");
   const [search, setSearch] = useState("");
 
   const load = async () => {
@@ -1856,6 +1877,7 @@ function LeadsPanel({ products }: { products: Product[] }) {
   const query = search.trim().toLowerCase();
   const shown = rows.filter((r) => {
     if (show !== "all" && (show === "stocked" ? !r.inStock : r.inStock)) return false;
+    if (status !== "all" && (r.l.status || "open") !== status) return false;
     return !query || [r.l.model, r.l.size, r.l.who, r.l.phone, r.p?.name, r.p?.color]
       .some((value) => String(value || "").toLowerCase().includes(query));
   });
@@ -1885,6 +1907,16 @@ function LeadsPanel({ products }: { products: Product[] }) {
         if (d.warn) toast.info(`WhatsApp API: ${d.warn} — opening your WhatsApp instead`);
         window.open(d.link, "_blank");
       }
+      await fetch("/api/admin/leads/update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: r.l.model, size: Number(r.l.size), status: "contacted", note: "follow-up sent" }),
+      });
+      setLeads((current) => current.map((lead) =>
+        lead.model === r.l.model && String(lead.size) === String(r.l.size)
+          ? { ...lead, status: "contacted", followupTs: new Date().toISOString() }
+          : lead
+      ));
     } catch {
       toast.error("Couldn't send");
     }
@@ -1908,6 +1940,14 @@ function LeadsPanel({ products }: { products: Product[] }) {
             {f === "all" ? "All" : f === "stocked" ? "In stock" : "Needs restock"}
           </button>
         ))}
+        <select value={status} onChange={(e) => { setStatus(e.target.value as typeof status); pg.setPage(1); }} className="rounded-full border border-stone-200 px-3 py-1 text-xs font-semibold text-stone-600">
+          <option value="all">Any follow-up</option>
+          <option value="open">Not contacted</option>
+          <option value="contacted">Contacted</option>
+          <option value="waiting">Waiting</option>
+          <option value="converted">Converted</option>
+          <option value="closed">Closed</option>
+        </select>
         <input
           value={search}
           onChange={(e) => { setSearch(e.target.value); pg.setPage(1); }}
@@ -1975,6 +2015,25 @@ function LeadsPanel({ products }: { products: Product[] }) {
                   <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${r.inStock ? "bg-emerald-50 text-emerald-600" : "bg-amber-50 text-amber-600"}`}>
                     {r.inStock ? "in stock — follow up" : "sold out — restock"}
                   </span>
+                  <select
+                    aria-label={`Follow-up status for ${r.l.model} EU ${r.l.size}`}
+                    value={r.l.status || "open"}
+                    onChange={async (e) => {
+                      const next = e.target.value;
+                      const res = await fetch("/api/admin/leads/update", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ model: r.l.model, size: Number(r.l.size), status: next }),
+                      });
+                      if (res.ok) setLeads((current) => current.map((lead) =>
+                        lead.model === r.l.model && String(lead.size) === String(r.l.size) ? { ...lead, status: next } : lead
+                      ));
+                      else toast.error("Could not save follow-up status");
+                    }}
+                    className="mt-1 rounded border border-stone-200 bg-white px-1 py-0.5 text-[10px] text-stone-500"
+                  >
+                    {["open", "contacted", "waiting", "converted", "closed"].map((value) => <option key={value} value={value}>{value}</option>)}
+                  </select>
                 </td>
               </tr>
             ))}

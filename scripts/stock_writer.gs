@@ -1204,7 +1204,7 @@ function restoreSale(body, out) {
 function logEvent(body, out) {
   const event = String(body.event || "").trim();
   const model = String(body.model || "").trim();
-  if (!["interest", "sold", "restock", "edit", "create", "receipt", "unsubscribe", "compliance", "whatsapp"].includes(event))
+  if (!["interest", "sold", "restock", "edit", "create", "receipt", "unsubscribe", "compliance", "whatsapp", "question", "lead_followup"].includes(event))
     return out({ ok: false, error: "unknown event" });
   if (!model) return out({ ok: false, error: "model required" });
   if (model.length > 80) return out({ ok: false, error: "model is too long" });
@@ -1673,7 +1673,15 @@ function doGet(e) {
           lastSold[key] = r.ts;
       });
       const leads = {};
+      const followups = {};
       rows.forEach((r, i) => {
+        if (!dead[i] && r.action === "lead_followup") {
+          const key = r.model + "|" + r.size;
+          const status = /(?:^|;\s*)status=([a-z]+)/i.exec(String(r.note || ""));
+          if (status && (!followups[key] || String(r.ts) >= String(followups[key].ts)))
+            followups[key] = { status: status[1].toLowerCase(), ts: r.ts };
+          return;
+        }
         if (dead[i] || r.action !== "interest") return;
         const key = r.model + "|" + r.size;
         // A sale AFTER the tap counts it as filled — a tap newer than
@@ -1682,13 +1690,19 @@ function doGet(e) {
         // Contact rides in the note as `· for NAME · tel PHONE` when the
         // client consented at checkout — the newest tap wins. Rows arrive in
         // write order, so >= keeps the later row when two taps share a second.
-        if (!leads[key]) leads[key] = { model: r.model, size: r.size, taps: 0, lastTs: "", who: "", phone: "" };
+        if (!leads[key]) leads[key] = { model: r.model, size: r.size, taps: 0, lastTs: "", who: "", phone: "", status: "open", followupTs: "" };
         leads[key].taps++;
         if (String(r.ts) >= String(leads[key].lastTs)) {
           leads[key].lastTs = r.ts;
           const who = / · for ([^·]+?) · tel ([^·]+?)\s*(?:·|$)/.exec(String(r.note || ""));
           leads[key].who = who ? who[1].trim() : "";
           leads[key].phone = who ? who[2].trim() : "";
+        }
+      });
+      Object.keys(leads).forEach((key) => {
+        if (followups[key]) {
+          leads[key].status = followups[key].status;
+          leads[key].followupTs = followups[key].ts;
         }
       });
       return out({ ok: true, leads: Object.values(leads) });

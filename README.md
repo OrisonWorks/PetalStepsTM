@@ -97,6 +97,7 @@ To change the passcode or token later: update the env vars and redeploy (the scr
 - **Assistant bubble** — A floating Ask button opens the same protected read-only assistant from any Admin section; Escape and Close dismiss it without adding write actions.
 - **Audio lookbook** — The storefront lookbook offers short browser speech narration for each editorial caption; it is an enhancement only and does not change WhatsApp ordering.
 - **Admin workflow polish** — Records includes saved operational views (This month, Needs approval, Missing evidence), a detail drawer with source/evidence context, safe bulk export selection, and responsive mobile quick actions for Stock, Petty Cash, and Assistant.
+- **Outcome-based operations** — Dashboard tracks interest-to-sale conversion, open lead follow-ups, unanswered helper questions, payment-question demand, and unmet-demand taps where requested sizes are unavailable. Leads can be marked open, contacted, waiting, converted, or closed; follow-ups are append-only and never record a sale automatically. The public helper logs only a bounded question, topic, and answered signal so repeated questions can improve FAQs without collecting extra customer identity.
 - **Digest** — configure comma-separated sales-digest recipients, enable or disable the daily trigger, and send a deliberate test email from the UI. Saving this tab updates the Apps Script `REPORT_EMAILS` property; the test sends a real email to every configured recipient.
 - **Mailing list** — Petal List subscribers (see below).
 
