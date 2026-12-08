@@ -1,3 +1,9 @@
+### 2026-12-08 — Outcome-based operations workflow
+
+- Admin Leads now supports follow-up statuses (`open`, `contacted`, `waiting`, `converted`, `closed`) stored as append-only `lead_followup` events; sending a follow-up automatically records `contacted`. Human confirmation remains required before recording a sale.
+- Public helper questions are logged as privacy-minimized `question` events with topic and answered/unanswered signals. Admin Dashboard now reports unanswered questions and payment-question demand so repeated questions can become FAQ or human-support work.
+- Dashboard outcome KPIs now include interest-to-sale conversion, open follow-ups, unanswered customer questions, payment questions, and unmet-demand taps for unavailable sizes. The read-only Assistant can answer lead, conversion, question, and payment-demand queries.
+- Apps Script must be redeployed as a new version after the writer event allowlist change; no smart-invoice, automatic payment, or automatic sale mutation was added.
 # PetalStepsTM — Project Memory
 
 Living record of what has been built and how the pieces fit together. **Update this file in every PR that ships or changes behavior** — newest entries at the top of the changelog.

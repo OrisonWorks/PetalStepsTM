@@ -3,7 +3,11 @@
 import { useState } from "react";
 
 type Snapshot = {
-  analytics?: { log?: Array<{ action?: string; note?: string }>; receipts?: Array<{ status?: string }> };
+  analytics?: {
+    log?: Array<{ action?: string; note?: string }>;
+    receipts?: Array<{ status?: string }>;
+    outcomes?: { interestToSaleRate?: number; openLeads?: number; unansweredQuestions?: number; paymentQuestions?: number };
+  };
   pettyCash?: { entries?: Array<{ status?: string; amount?: string | number }> };
   compliance?: { register?: Array<{ status?: string }> };
 };
@@ -28,7 +32,15 @@ function answer(question: string, snapshot: Snapshot) {
     const valid = receipts.filter((r) => ["valid", "Valid sale"].includes(String(r.status))).length;
     return `${valid} receipt record${valid === 1 ? "" : "s"} currently have a valid status. Receipt photos and the physical book remain the source evidence.`;
   }
-  return "I can help with read-only questions about low stock, sales evidence, petty-cash approvals, and receipt records. Try “Which sales are missing evidence?”";
+  if (q.includes("lead") || q.includes("follow") || q.includes("conversion") || q.includes("sale rate")) {
+    const o = snapshot.analytics?.outcomes;
+    return `${o?.openLeads ?? 0} open follow-up lead${o?.openLeads === 1 ? "" : "s"} remain. Interest-to-sale conversion is ${o?.interestToSaleRate ?? 0}%. Open Leads to contact eligible customers; human confirmation is required before recording a sale.`;
+  }
+  if (q.includes("question") || q.includes("complaint") || q.includes("payment confusion")) {
+    const o = snapshot.analytics?.outcomes;
+    return `${o?.unansweredQuestions ?? 0} customer question${o?.unansweredQuestions === 1 ? "" : "s"} were logged as unanswered, including ${o?.paymentQuestions ?? 0} payment-related question${o?.paymentQuestions === 1 ? "" : "s"}. Review repeated questions and update the storefront FAQ or hand off to WhatsApp.`;
+  }
+  return "I can help with read-only outcomes: open leads, interest-to-sale conversion, unanswered questions, payment demand, low stock, sales evidence, petty-cash approvals, and receipt records.";
 }
 
 export function AdminAssistantPanel() {

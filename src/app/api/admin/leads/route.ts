@@ -25,13 +25,15 @@ export async function GET() {
       );
     }
     const leads = (Array.isArray(data.leads) ? data.leads : [])
-      .map((r: { model?: unknown; size?: unknown; taps?: unknown; lastTs?: unknown; who?: unknown; phone?: unknown }) => ({
+      .map((r: { model?: unknown; size?: unknown; taps?: unknown; lastTs?: unknown; who?: unknown; phone?: unknown; status?: unknown; followupTs?: unknown }) => ({
         model: String(r?.model || ""),
         size: String(r?.size || ""),
         taps: parseInt(String(r?.taps), 10) || 0,
         lastTs: String(r?.lastTs || ""),
         who: String(r?.who || ""),
         phone: String(r?.phone || ""),
+        status: String(r?.status || "open"),
+        followupTs: String(r?.followupTs || ""),
       }))
       .filter((r: { model: string }) => r.model);
     return NextResponse.json({ ok: true, leads });

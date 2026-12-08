@@ -20,16 +20,31 @@ export async function GET() {
     return res.json().catch(() => ({}));
   };
   try {
-    const [log, receipts, subs] = await Promise.all([
+    const [log, receipts, subs, leads] = await Promise.all([
       get("kind=log&n=5000"),
       get("kind=receipts"),
       get("kind=subscribers"),
+      get("kind=leads"),
     ]);
+    const rows = Array.isArray(log.rows) ? log.rows : [];
+    const interests = rows.filter((r: { action?: string }) => r.action === "interest").length;
+    const sold = rows.filter((r: { action?: string }) => r.action === "sold").length;
+    const questions = rows.filter((r: { action?: string }) => r.action === "question");
+    const paymentQuestions = questions.filter((r: { note?: string }) => /topic=payment/.test(String(r.note || ""))).length;
+    const unansweredQuestions = questions.filter((r: { note?: string }) => /answered=no/.test(String(r.note || ""))).length;
     return NextResponse.json({
       ok: true,
       log: log.rows || [],
       receipts: receipts.receipts || [],
       subscribers: subs.subscribers || [],
+      leads: leads.leads || [],
+      outcomes: {
+        interestToSaleRate: interests ? Math.round((sold / interests) * 100) : 0,
+        openLeads: Array.isArray(leads.leads) ? leads.leads.filter((r: { status?: string }) => !["converted", "closed"].includes(String(r.status || "open"))).length : 0,
+        questions: questions.length,
+        paymentQuestions,
+        unansweredQuestions,
+      },
       receiptsSupported: receipts.ok === true,
       logSupported: log.ok === true,
       subsSupported: subs.ok === true,
