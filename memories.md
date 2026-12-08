@@ -308,6 +308,7 @@ Living record of what has been built and how the pieces fit together. **Update t
 - Admin now includes a floating Ask bubble that opens the existing protected read-only Assistant from any section; it remains separate from the storefront and cannot perform writes.
 - The storefront Lookbook now offers optional short browser speech narration for each caption, providing an ElevenLabs-inspired audio layer without requiring a provider key or changing WhatsApp-only ordering.
 - Airtel Money customer payment references now use +260 77 047 1308 under Tumelo Mwaba across the payment guidance, chat assistant, and cart checkout copy.
+- The storefront Order & Payment Details card artwork now also shows Airtel +260 77 0471308 and Tumelo Mwaba; the card remains editable as a managed image asset.
 
 ### 2026-10-27 — Sheet inventory + admin foundation (PRs #1–#7)
 
