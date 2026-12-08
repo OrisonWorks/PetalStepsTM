@@ -50,11 +50,17 @@ export async function GET() {
       { cache: "no-store" }
     );
     const marketSettings = await marketSettingsRes.json().catch(() => ({}));
+    const marketSummaryRes = await fetch(
+      `${config.url}?token=${encodeURIComponent(config.token)}&kind=marketBriefSummary`,
+      { cache: "no-store" }
+    );
+    const marketSummary = await marketSummaryRes.json().catch(() => ({}));
     return NextResponse.json({
       ...data,
       calendar: calendar.entries || [],
       marketBrief: market.entries || [],
       marketBriefSettings: marketSettings,
+      marketBriefSummary: marketSummary.summary || null,
     }, { status: 200 });
   } catch {
     return NextResponse.json({ ok: false, error: "Writer unreachable" }, { status: 502 });

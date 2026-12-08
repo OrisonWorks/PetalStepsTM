@@ -14,6 +14,12 @@ type MarketBriefEntry = {
   id: string; channel: string; topic: string; source_url: string; title: string;
   insight: string; content_angle?: string; status: string; observed_date: string;
 };
+type MarketBriefSummary = {
+  days: number; total: number; newCount: number; approvedCount: number;
+  localSignals: number; channels: { name: string; count: number }[];
+  topics: { name: string; count: number }[];
+  highlights: { title: string; channel: string; insight: string; angle: string; source_url: string; status: string }[];
+};
 
 const emptyCalendar = {
   id: "", obligation: "", authority: "", frequency: "monthly", dueDate: "",
@@ -39,6 +45,7 @@ export function DigestPanel() {
   const [marketConfigured, setMarketConfigured] = useState(false);
   const [marketTopics, setMarketTopics] = useState<string[]>([]);
   const [refreshingMarket, setRefreshingMarket] = useState(false);
+  const [marketSummary, setMarketSummary] = useState<MarketBriefSummary | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -53,6 +60,7 @@ export function DigestPanel() {
       setMarketEnabled(Boolean(json.marketBriefSettings?.enabled));
       setMarketConfigured(Boolean(json.marketBriefSettings?.configured));
       setMarketTopics(Array.isArray(json.marketBriefSettings?.topics) ? json.marketBriefSettings.topics : []);
+      setMarketSummary(json.marketBriefSummary || null);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not load digest settings");
     } finally {
@@ -318,6 +326,25 @@ export function DigestPanel() {
           </div>
           <p className="text-xs text-stone-500">Uses Monid’s public free endpoints for Reddit, YouTube, and TikTok. Results are saved as New and require review; no private data or automatic publishing is used.</p>
         </div>
+        {marketSummary && (
+          <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 space-y-3">
+            <div>
+              <h3 className="font-semibold text-stone-800">Zambia market insight summary</h3>
+              <p className="text-xs text-stone-500">A source-linked aggregation of recent public findings; it is directional research, not verified market statistics.</p>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-4">
+              <div className="rounded-xl bg-white p-3"><div className="text-xs text-stone-500">Findings</div><div className="text-xl font-bold text-stone-800">{marketSummary.total}</div></div>
+              <div className="rounded-xl bg-white p-3"><div className="text-xs text-stone-500">New / approved</div><div className="text-xl font-bold text-stone-800">{marketSummary.newCount} / {marketSummary.approvedCount}</div></div>
+              <div className="rounded-xl bg-white p-3"><div className="text-xs text-stone-500">Zambia signals</div><div className="text-xl font-bold text-stone-800">{marketSummary.localSignals}</div></div>
+              <div className="rounded-xl bg-white p-3"><div className="text-xs text-stone-500">Channels</div><div className="text-xl font-bold text-stone-800">{marketSummary.channels.length}</div></div>
+            </div>
+            <div className="grid gap-3 text-sm sm:grid-cols-2">
+              <div><div className="font-semibold text-stone-700">Leading topics</div><p className="mt-1 text-stone-600">{marketSummary.topics.slice(0, 5).map((x) => `${x.name} (${x.count})`).join(" · ") || "No topics yet"}</p></div>
+              <div><div className="font-semibold text-stone-700">Source mix</div><p className="mt-1 text-stone-600">{marketSummary.channels.map((x) => `${x.name} (${x.count})`).join(" · ") || "No sources yet"}</p></div>
+            </div>
+            {marketSummary.highlights.length > 0 && <div><div className="font-semibold text-stone-700">Recent highlights</div><ul className="mt-1 space-y-1 text-sm text-stone-600">{marketSummary.highlights.slice(0, 3).map((x) => <li key={x.source_url}>• <a href={x.source_url} target="_blank" rel="noreferrer" className="font-semibold text-indigo-700 underline">{x.title}</a>{x.angle ? ` — ${x.angle}` : ""}</li>)}</ul></div>}
+          </div>
+        )}
         <form onSubmit={saveMarketBrief} className="grid gap-2 rounded-2xl border border-sky-200 bg-sky-50/60 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <select value={brief.channel} onChange={(e) => setBrief({ ...brief, channel: e.target.value })} className={fieldCls} aria-label="Research channel">
             <option value="youtube">YouTube</option><option value="tiktok">TikTok</option><option value="reddit">Reddit</option><option value="other">Other</option>

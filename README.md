@@ -103,6 +103,7 @@ To change the passcode or token later: update the env vars and redeploy (the scr
 - Recurring calendar entries automatically create the next open monthly, quarterly, or annual instance when the current one is marked Filed, so recurring NAPSA/PAYE work does not require manual re-entry.
 - **Market Brief** — Admin → Digest records public Reddit, YouTube, TikTok, and other research with source links, findings, suggested content angles, and review status. New and approved findings from the last 30 days are included in digest emails; publishing decisions remain human-approved and no customer or private-platform data is imported.
 - **Automated Market Brief** — Add `MONID_API_KEY` to Apps Script project properties, then enable daily research and configure topics in Admin → Digest. The scheduled collector uses Monid’s public free Reddit, YouTube, and TikTok endpoints, deduplicates source URLs, and saves all results as New for human review. Run `installTriggers()` once after deployment to install the daily research trigger.
+- **Market insight summary** — Admin → Digest aggregates the last 30 days of New and Approved findings by channel and topic, counts Zambia/Lusaka-area signals, and shows source-linked highlights. The same directional summary appears in daily, weekly, monthly, and test digest emails; it is research evidence, not verified market statistics.
 - **Mailing list** — Petal List subscribers (see below).
 
 ### Daily email digest + sheet backup
