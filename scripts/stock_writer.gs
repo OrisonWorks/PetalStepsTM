@@ -122,6 +122,10 @@ function doPost(e) {
       return upsertComplianceCalendar(body, out);
     if (body.action === "upsertMarketBrief")
       return upsertMarketBrief(body, out);
+    if (body.action === "refreshMarketBrief")
+      return refreshMarketBrief(body, out);
+    if (body.action === "updateMarketBriefSettings")
+      return updateMarketBriefSettings(body, out);
 
     const model = String(body.model || "").trim();
     const size = Number(body.size);
@@ -1731,6 +1735,15 @@ function doGet(e) {
       ensureMarketBriefSheet_(ss);
       return out({ ok: true, entries: sheetRows_(ss, "MARKET_BRIEF") });
     }
+    if (kind === "marketBriefSettings") {
+      const props = PropertiesService.getScriptProperties();
+      return out({
+        ok: true,
+        enabled: props.getProperty("MARKET_BRIEF_ENABLED") === "true",
+        configured: Boolean(props.getProperty("MONID_API_KEY")),
+        topics: marketBriefTopics_(),
+      });
+    }
     return out({ ok: false, error: "unknown kind" });
   } catch (err) {
     return out({ ok: false, error: String(err) });
@@ -2019,6 +2032,109 @@ function upsertMarketBrief(body, out) {
     SpreadsheetApp.flush();
     lock.releaseLock();
   }
+}
+
+function refreshMarketBrief(body, out) {
+  const result = runMarketBrief_(true);
+  return out(result);
+}
+
+function updateMarketBriefSettings(body, out) {
+  const fields = body.fields || {};
+  const topics = Array.isArray(fields.topics) ? fields.topics : [];
+  const clean = topics.map((s) => safe_(String(s || "")).trim()).filter(Boolean).slice(0, 10);
+  if (!clean.length || clean.some((s) => s.length > 120))
+    return out({ ok: false, error: "at least one valid market brief topic is required" });
+  PropertiesService.getScriptProperties().setProperties({
+    MARKET_BRIEF_TOPICS: clean.join("|"),
+    MARKET_BRIEF_ENABLED: fields.enabled === true ? "true" : "false",
+  });
+  return out({ ok: true, enabled: fields.enabled === true, topics: clean });
+}
+
+function marketBriefRefresh() {
+  if (PropertiesService.getScriptProperties().getProperty("MARKET_BRIEF_ENABLED") !== "true") return;
+  runMarketBrief_(false);
+}
+
+function marketBriefTopics_() {
+  const configured = PropertiesService.getScriptProperties().getProperty("MARKET_BRIEF_TOPICS");
+  return (configured || [
+    "Zambia women footwear Lusaka",
+    "Zambia fashion trends wedding shoes",
+    "comfortable affordable women shoes Zambia"
+  ].join("|")).split("|").map((s) => s.trim()).filter(Boolean).slice(0, 10);
+}
+
+function runMarketBrief_(report) {
+  const key = PropertiesService.getScriptProperties().getProperty("MONID_API_KEY");
+  if (!key) return { ok: false, error: "MONID_API_KEY is not configured in Apps Script properties" };
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  ensureMarketBriefSheet_(ss);
+  const sheet = ss.getSheetByName("MARKET_BRIEF");
+  const existing = {};
+  sheetRows_(ss, "MARKET_BRIEF").forEach((r) => {
+    if (r.source_url) existing[String(r.source_url).trim()] = true;
+  });
+  const tz = Session.getScriptTimeZone();
+  const today = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd");
+  const channels = [
+    { name: "youtube", endpoint: "/free/youtube/search" },
+    { name: "tiktok", endpoint: "/free/tiktok/search" },
+    { name: "reddit", endpoint: "/free/reddit/search" },
+  ];
+  let calls = 0;
+  let added = 0;
+  const errors = [];
+  marketBriefTopics_().forEach((topic) => channels.forEach((channel) => {
+    try {
+      const response = monidRun_(key, channel.endpoint, { query: topic, limit: 5 });
+      calls++;
+      const items = Array.isArray(response) ? response :
+        response && Array.isArray(response.items) ? response.items :
+        response && Array.isArray(response.videos) ? response.videos :
+        response && Array.isArray(response.posts) ? response.posts : [];
+      items.forEach((item) => {
+        const sourceUrl = String(item.url || item.link || "").trim();
+        const title = String(item.title || item.text || "").trim();
+        if (!/^https?:\/\/\S+$/i.test(sourceUrl) || !title || existing[sourceUrl]) return;
+        const insight = String(item.text || item.description || item.title || "").trim().slice(0, 1000);
+        const author = item.channel && item.channel.name ? item.channel.name :
+          item.author && (item.author.displayName || item.author.name) ? (item.author.displayName || item.author.name) :
+          item.subreddit ? "r/" + item.subreddit : "";
+        sheet.appendRow([
+          id_(), channel.name, topic, sourceUrl, title.slice(0, 180),
+          (author ? author + ": " : "") + insight, "", "new",
+          String(item.postedAt || item.publishedAt || today).slice(0, 10),
+          new Date(), new Date()
+        ]);
+        existing[sourceUrl] = true;
+        added++;
+      });
+    } catch (err) {
+      errors.push(channel.name + "/" + topic + ": " + String(err).slice(0, 160));
+    }
+  }));
+  SpreadsheetApp.flush();
+  return { ok: errors.length === 0, calls, added, errors };
+}
+
+function monidRun_(key, endpoint, body) {
+  const response = UrlFetchApp.fetch("https://api.monid.ai/v1/run", {
+    method: "post",
+    contentType: "application/json",
+    headers: { Authorization: "Bearer " + key },
+    payload: JSON.stringify({
+      provider: "sft", endpoint,
+      input: { body, queryParams: {}, pathParams: {} }
+    }),
+    muteHttpExceptions: true,
+  });
+  const status = response.getResponseCode();
+  const data = JSON.parse(response.getContentText() || "{}");
+  if (status < 200 || status >= 300 || data.status === "FAILED")
+    throw new Error("Monid request failed (" + status + ")");
+  return data.output || data;
 }
 
 function marketBriefDigest_(ss, fromDay, daysAhead) {
@@ -2319,7 +2435,7 @@ function sendDigestTest(body, out) {
 // double-fires. First run asks for the Gmail/Calendar-style authorizations
 // MailApp needs; approve once.
 function installTriggers() {
-  const handlers = ["dailyDigest", "weeklyDigest", "monthlyDigest", "backupSheet"];
+  const handlers = ["dailyDigest", "weeklyDigest", "monthlyDigest", "backupSheet", "marketBriefRefresh"];
   ScriptApp.getProjectTriggers().forEach((t) => {
     if (handlers.indexOf(t.getHandlerFunction()) >= 0)
       ScriptApp.deleteTrigger(t);
@@ -2338,6 +2454,11 @@ function installTriggers() {
     .timeBased()
     .onMonthDay(1)
     .atHour(8)
+    .create();
+  ScriptApp.newTrigger("marketBriefRefresh")
+    .timeBased()
+    .everyDays(1)
+    .atHour(6)
     .create();
   ScriptApp.newTrigger("backupSheet")
     .timeBased()

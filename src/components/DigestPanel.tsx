@@ -35,6 +35,10 @@ export function DigestPanel() {
   const [entry, setEntry] = useState(emptyCalendar);
   const [marketBrief, setMarketBrief] = useState<MarketBriefEntry[]>([]);
   const [brief, setBrief] = useState(emptyBrief);
+  const [marketEnabled, setMarketEnabled] = useState(false);
+  const [marketConfigured, setMarketConfigured] = useState(false);
+  const [marketTopics, setMarketTopics] = useState<string[]>([]);
+  const [refreshingMarket, setRefreshingMarket] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -46,6 +50,9 @@ export function DigestPanel() {
       setDailyEnabled(Boolean(json.dailyEnabled));
       setCalendar(Array.isArray(json.calendar) ? json.calendar : []);
       setMarketBrief(Array.isArray(json.marketBrief) ? json.marketBrief : []);
+      setMarketEnabled(Boolean(json.marketBriefSettings?.enabled));
+      setMarketConfigured(Boolean(json.marketBriefSettings?.configured));
+      setMarketTopics(Array.isArray(json.marketBriefSettings?.topics) ? json.marketBriefSettings.topics : []);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not load digest settings");
     } finally {
@@ -119,6 +126,46 @@ export function DigestPanel() {
     status: item.status || "new",
     observedDate: item.observed_date.slice(0, 10),
   });
+
+  const saveMarketSettings = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/digest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "updateMarketBriefSettings",
+          fields: { enabled: marketEnabled, topics: marketTopics },
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) throw new Error(json.error || "Could not save market brief settings");
+      toast.success("Market brief automation settings saved");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not save market brief settings");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const refreshMarket = async () => {
+    setRefreshingMarket(true);
+    try {
+      const res = await fetch("/api/admin/digest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "refreshMarketBrief", fields: {} }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) throw new Error(json.error || "Could not refresh market brief");
+      await load();
+      toast.success(`Market brief refreshed: ${json.added || 0} new findings`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not refresh market brief");
+    } finally {
+      setRefreshingMarket(false);
+    }
+  };
 
   useEffect(() => { void load(); }, []);
 
@@ -253,6 +300,23 @@ export function DigestPanel() {
           <p className="mt-1 text-sm text-stone-500">
             Record public Reddit, YouTube, TikTok, or other research with a source link. Findings are included in digest emails; review and approve every content angle before publishing.
           </p>
+        </div>
+        <div className="rounded-2xl border border-sky-200 bg-white p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-semibold text-stone-800">Automatic public research</h3>
+              <p className="text-xs text-stone-500">{marketConfigured ? "Monid API key configured in Apps Script." : "Add MONID_API_KEY to Apps Script properties before enabling."}</p>
+            </div>
+            <label className="flex items-center gap-2 text-sm text-stone-700"><input type="checkbox" checked={marketEnabled} onChange={(e) => setMarketEnabled(e.target.checked)} disabled={!marketConfigured} /> Run daily at about 06:00</label>
+          </div>
+          <label className="block text-sm font-semibold text-stone-700">Search topics
+            <textarea value={marketTopics.join("\n")} onChange={(e) => setMarketTopics(e.target.value.split("\n").map((s) => s.trim()).filter(Boolean))} className={`${fieldCls} mt-1`} rows={3} placeholder="One public-research topic per line" />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={saving || !marketConfigured} onClick={() => void saveMarketSettings()} className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Save automation settings</button>
+            <button type="button" disabled={refreshingMarket || !marketConfigured} onClick={() => void refreshMarket()} className="rounded-lg bg-stone-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{refreshingMarket ? "Refreshing…" : "Refresh public sources now"}</button>
+          </div>
+          <p className="text-xs text-stone-500">Uses Monid’s public free endpoints for Reddit, YouTube, and TikTok. Results are saved as New and require review; no private data or automatic publishing is used.</p>
         </div>
         <form onSubmit={saveMarketBrief} className="grid gap-2 rounded-2xl border border-sky-200 bg-sky-50/60 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <select value={brief.channel} onChange={(e) => setBrief({ ...brief, channel: e.target.value })} className={fieldCls} aria-label="Research channel">
