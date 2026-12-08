@@ -10,10 +10,19 @@ type CalendarEntry = {
   due_date: string; applies: string; owner: string; status: string;
   notes?: string; evidence_url?: string;
 };
+type MarketBriefEntry = {
+  id: string; channel: string; topic: string; source_url: string; title: string;
+  insight: string; content_angle?: string; status: string; observed_date: string;
+};
 
 const emptyCalendar = {
   id: "", obligation: "", authority: "", frequency: "monthly", dueDate: "",
   applies: true, owner: "", status: "open", notes: "", evidenceUrl: "",
+};
+const emptyBrief = {
+  id: "", channel: "youtube", topic: "", sourceUrl: "", title: "",
+  insight: "", contentAngle: "", status: "new",
+  observedDate: new Date().toISOString().slice(0, 10),
 };
 
 export function DigestPanel() {
@@ -24,6 +33,8 @@ export function DigestPanel() {
   const [saving, setSaving] = useState(false);
   const [calendar, setCalendar] = useState<CalendarEntry[]>([]);
   const [entry, setEntry] = useState(emptyCalendar);
+  const [marketBrief, setMarketBrief] = useState<MarketBriefEntry[]>([]);
+  const [brief, setBrief] = useState(emptyBrief);
 
   const load = async () => {
     setLoading(true);
@@ -34,6 +45,7 @@ export function DigestPanel() {
       setEmails(String(json.reportEmails || ""));
       setDailyEnabled(Boolean(json.dailyEnabled));
       setCalendar(Array.isArray(json.calendar) ? json.calendar : []);
+      setMarketBrief(Array.isArray(json.marketBrief) ? json.marketBrief : []);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not load digest settings");
     } finally {
@@ -73,6 +85,39 @@ export function DigestPanel() {
     status: item.status || "open",
     notes: item.notes || "",
     evidenceUrl: item.evidence_url || "",
+  });
+
+  const saveMarketBrief = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/digest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "upsertMarketBrief", fields: brief }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) throw new Error(json.error || "Could not save market brief");
+      setBrief(emptyBrief);
+      await load();
+      toast.success("Market brief finding saved");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not save market brief");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const editMarketBrief = (item: MarketBriefEntry) => setBrief({
+    id: item.id,
+    channel: item.channel,
+    topic: item.topic,
+    sourceUrl: item.source_url,
+    title: item.title,
+    insight: item.insight,
+    contentAngle: item.content_angle || "",
+    status: item.status || "new",
+    observedDate: item.observed_date.slice(0, 10),
   });
 
   useEffect(() => { void load(); }, []);
@@ -198,6 +243,44 @@ export function DigestPanel() {
                   <td className="py-2 text-right"><button type="button" onClick={() => editCalendar(item)} className="font-semibold text-rose-500">Edit</button></td>
                 </tr>;
               })}</tbody>
+            </table>
+          )}
+        </div>
+      </section>
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold text-stone-800">Market brief</h2>
+          <p className="mt-1 text-sm text-stone-500">
+            Record public Reddit, YouTube, TikTok, or other research with a source link. Findings are included in digest emails; review and approve every content angle before publishing.
+          </p>
+        </div>
+        <form onSubmit={saveMarketBrief} className="grid gap-2 rounded-2xl border border-sky-200 bg-sky-50/60 p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <select value={brief.channel} onChange={(e) => setBrief({ ...brief, channel: e.target.value })} className={fieldCls} aria-label="Research channel">
+            <option value="youtube">YouTube</option><option value="tiktok">TikTok</option><option value="reddit">Reddit</option><option value="other">Other</option>
+          </select>
+          <input required value={brief.topic} onChange={(e) => setBrief({ ...brief, topic: e.target.value })} placeholder="Topic or search theme" className={fieldCls} />
+          <input required type="date" value={brief.observedDate} onChange={(e) => setBrief({ ...brief, observedDate: e.target.value })} className={fieldCls} aria-label="Observed date" />
+          <input required type="url" value={brief.sourceUrl} onChange={(e) => setBrief({ ...brief, sourceUrl: e.target.value })} placeholder="Public source URL" className={fieldCls} />
+          <input required value={brief.title} onChange={(e) => setBrief({ ...brief, title: e.target.value })} placeholder="Finding title" className={`${fieldCls} sm:col-span-2`} />
+          <select value={brief.status} onChange={(e) => setBrief({ ...brief, status: e.target.value })} className={fieldCls}>
+            <option value="new">New — needs review</option><option value="approved">Approved for planning</option><option value="archived">Archived</option>
+          </select>
+          <textarea required value={brief.insight} onChange={(e) => setBrief({ ...brief, insight: e.target.value })} placeholder="What did you learn?" className={`${fieldCls} sm:col-span-2`} rows={3} />
+          <textarea value={brief.contentAngle} onChange={(e) => setBrief({ ...brief, contentAngle: e.target.value })} placeholder="Suggested content angle (optional)" className={`${fieldCls} sm:col-span-2`} rows={3} />
+          <button disabled={saving} className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{brief.id ? "Update finding" : "Add finding"}</button>
+          {brief.id && <button type="button" onClick={() => setBrief(emptyBrief)} className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-stone-600">Cancel edit</button>}
+        </form>
+        <div className="overflow-x-auto rounded-2xl border border-rose-100 bg-white p-4">
+          {!marketBrief.length ? <p className="text-sm text-stone-400">No market findings yet. Add public research with its source link.</p> : (
+            <table className="min-w-[900px] w-full text-sm">
+              <thead><tr className="text-left text-xs uppercase tracking-wide text-stone-400"><th className="pb-2">Finding</th><th className="pb-2">Channel</th><th className="pb-2">Observed</th><th className="pb-2">Status</th><th className="pb-2 text-right">Action</th></tr></thead>
+              <tbody>{[...marketBrief].sort((a, b) => b.observed_date.localeCompare(a.observed_date)).map((item) => (
+                <tr key={item.id} className="border-t border-rose-50 align-top">
+                  <td className="py-2"><a href={item.source_url} target="_blank" rel="noreferrer" className="font-semibold text-sky-700 underline">{item.title}</a><div className="mt-1 text-stone-500">{item.insight}</div></td>
+                  <td className="py-2 uppercase text-stone-500">{item.channel}</td><td className="py-2 text-stone-500">{item.observed_date.slice(0, 10)}</td>
+                  <td className="py-2 capitalize text-stone-600">{item.status}</td><td className="py-2 text-right"><button type="button" onClick={() => editMarketBrief(item)} className="font-semibold text-rose-500">Edit</button></td>
+                </tr>
+              ))}</tbody>
             </table>
           )}
         </div>
