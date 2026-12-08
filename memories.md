@@ -1,3 +1,9 @@
+### 2026-12-08 — Compliance calendar and digest reminders
+
+- Admin → Digest now includes a compliance calendar for accountant-confirmed obligations such as NAPSA, PAYE, ZRA, NHIMA, PACRA, levies, permits, and Workers’ Compensation. Entries track authority, frequency, due date, applicability, owner, status, notes, and evidence URL.
+- Daily, weekly, monthly, and test digest emails include open calendar entries that are overdue or due within the next 30 days. Filed and not-applicable entries are excluded.
+- Calendar entries are a preparation/reminder layer only: official portals, physical records, accountant review, and payment/filing confirmations remain authoritative. No return submission or tax calculation was automated.
+- The Apps Script writer creates `COMPLIANCE_CALENDAR`, validates obligation/date/status fields, and requires a new deployment after this change.
 ### 2026-12-08 — Outcome-based operations workflow
 
 - Admin Leads now supports follow-up statuses (`open`, `contacted`, `waiting`, `converted`, `closed`) stored as append-only `lead_followup` events; sending a follow-up automatically records `contacted`. Human confirmation remains required before recording a sale.
