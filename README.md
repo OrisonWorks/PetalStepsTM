@@ -102,6 +102,7 @@ To change the passcode or token later: update the env vars and redeploy (the scr
 - **Compliance Calendar** — Admin → Digest tracks accountant-confirmed NAPSA, PAYE, ZRA, NHIMA, PACRA, levy, permit, and Workers’ Compensation obligations with due dates, owners, status, notes, and evidence links. Open entries overdue or due within 30 days are included in daily, weekly, monthly, and test digest emails. It is a reminder/preparation layer only; official portals, source records, and accountant sign-off remain authoritative.
 - Recurring calendar entries automatically create the next open monthly, quarterly, or annual instance when the current one is marked Filed, so recurring NAPSA/PAYE work does not require manual re-entry.
 - **Market Brief** — Admin → Digest records public Reddit, YouTube, TikTok, and other research with source links, findings, suggested content angles, and review status. New and approved findings from the last 30 days are included in digest emails; publishing decisions remain human-approved and no customer or private-platform data is imported.
+- **Automated Market Brief** — Add `MONID_API_KEY` to Apps Script project properties, then enable daily research and configure topics in Admin → Digest. The scheduled collector uses Monid’s public free Reddit, YouTube, and TikTok endpoints, deduplicates source URLs, and saves all results as New for human review. Run `installTriggers()` once after deployment to install the daily research trigger.
 - **Mailing list** — Petal List subscribers (see below).
 
 ### Daily email digest + sheet backup

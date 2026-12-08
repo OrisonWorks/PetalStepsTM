@@ -45,10 +45,16 @@ export async function GET() {
       { cache: "no-store" }
     );
     const market = await marketRes.json().catch(() => ({}));
+    const marketSettingsRes = await fetch(
+      `${config.url}?token=${encodeURIComponent(config.token)}&kind=marketBriefSettings`,
+      { cache: "no-store" }
+    );
+    const marketSettings = await marketSettingsRes.json().catch(() => ({}));
     return NextResponse.json({
       ...data,
       calendar: calendar.entries || [],
       marketBrief: market.entries || [],
+      marketBriefSettings: marketSettings,
     }, { status: 200 });
   } catch {
     return NextResponse.json({ ok: false, error: "Writer unreachable" }, { status: 502 });
@@ -60,7 +66,7 @@ export async function POST(req: Request) {
   if (!config) return NextResponse.json({ ok: false, error: "Unauthorized or not configured" }, { status: 401 });
   const body = await req.json().catch(() => ({}));
   const action = String(body.action || "").trim();
-  if (!["updateDigestSettings", "sendDigestTest", "upsertComplianceCalendar", "upsertMarketBrief"].includes(action)) {
+  if (!["updateDigestSettings", "sendDigestTest", "upsertComplianceCalendar", "upsertMarketBrief", "refreshMarketBrief", "updateMarketBriefSettings"].includes(action)) {
     return NextResponse.json({ ok: false, error: "Unsupported digest action" }, { status: 400 });
   }
   try {

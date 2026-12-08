@@ -1,3 +1,4 @@
+- Market Brief automation uses Monid’s public free Reddit, YouTube, and TikTok endpoints through an Apps Script trigger. It stores source-linked results as New, deduplicates URLs, respects the provider’s public-data/rate-limit model, and requires human approval before content planning or publishing.
 - Admin → Digest now includes a source-linked Market Brief for public Reddit, YouTube, TikTok, and other research. Findings have new/approved/archived states; recent new and approved findings appear in digest emails, while content publishing remains human-approved.
 - Recurring compliance calendar entries now generate the next monthly, quarterly, or annual open instance automatically when the current instance is marked Filed; overdue gaps are also generated safely without duplicating existing obligation/date pairs.
 ### 2026-12-08 — Compliance calendar and digest reminders
