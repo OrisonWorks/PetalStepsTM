@@ -364,7 +364,7 @@ const FAQS: { q: string; a: React.ReactNode }[] = [
     a: (
       <>
         Mobile money only, then attach proof of payment.{" "}
-        <strong>Airtel:</strong> 0977235607 — Option 1: Send Money (Daniel Mwaba).{" "}
+        <strong>Airtel:</strong> +260 77 047 1308 — Option 1: Send Money (Tumelo Mwaba).{" "}
         <strong>MTN:</strong> 0962222926 — Option 1: Send Money (Sungo Siphokazi Daka).{" "}
         <strong>FNB eWallet:</strong> request details on WhatsApp.{" "}
         <em>NB: kindly add the withdrawal fee to all mobile money payments.</em>

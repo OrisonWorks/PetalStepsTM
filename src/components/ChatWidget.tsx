@@ -61,7 +61,7 @@ function reply(raw: string, products: ClientProduct[], pendingSize?: number | nu
   if (p) return { text: stockLine(p), link: { label: "See it on WhatsApp", href: WA_QUESTION } };
 
   if (/pay|airtel|mtn|fnb|ewallet|money|deposit|proof/.test(q))
-    return { text: "Mobile money only, then attach your proof of payment. Airtel: 0977235607 (Daniel Mwaba). MTN: 0962222926 (Sungo Siphokazi Daka). FNB eWallet: ask on WhatsApp. Please add the withdrawal fee to your payment.", link: { label: "Confirm on WhatsApp", href: WA_QUESTION } };
+    return { text: "Mobile money only, then attach your proof of payment. Airtel: +260 77 047 1308 (Tumelo Mwaba). MTN: 0962222926 (Sungo Siphokazi Daka). FNB eWallet: ask on WhatsApp. Please add the withdrawal fee to your payment.", link: { label: "Confirm on WhatsApp", href: WA_QUESTION } };
   if (/yango|lusaka|pick ?up|collect|booking/.test(q))
     return { text: "In Lusaka you book a Yango to collect at Munali Rd 4774, Thompson Park (before Mosi-Oa-Tunya on the map). Booking times: Mon–Fri 10:00–16:00, Sat 09:00–13:00, Sun closed. Send the rider only after confirming with us — bookings on +260 760 732 751." };
   if (/courier|deliver|ship|kitwe|ndola|livingstone|out of town|town|send/.test(q))

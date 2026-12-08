@@ -117,7 +117,7 @@ export function CartDrawer() {
           </select>
           <Button type="submit" className="w-full">Send order on WhatsApp →</Button>
           <div className="rounded-2xl bg-[#fff1e6] p-3 text-xs leading-relaxed text-stone-600">
-            <strong>Payment (after we confirm availability):</strong><br />Airtel 0977235607 — Daniel Mwaba · MTN 0962222926 — Sungo Siphokazi Daka · FNB eWallet on request. Add the withdrawal fee and attach proof of payment. Only pay via official number {WA_DISPLAY}.
+            <strong>Payment (after we confirm availability):</strong><br />Airtel +260 77 047 1308 — Tumelo Mwaba · MTN 0962222926 — Sungo Siphokazi Daka · FNB eWallet on request. Add the withdrawal fee and attach proof of payment. Only pay via official number {WA_DISPLAY}.
           </div>
         </form>
       </SheetContent>
