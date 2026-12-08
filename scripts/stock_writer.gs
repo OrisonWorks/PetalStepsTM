@@ -1722,6 +1722,7 @@ function doGet(e) {
     }
     if (kind === "complianceCalendar") {
       ensureComplianceSheets_(ss);
+      ensureRecurringCalendar_(ss);
       return out({ ok: true, entries: sheetRows_(ss, "COMPLIANCE_CALENDAR") });
     }
     return out({ ok: false, error: "unknown kind" });
@@ -1932,6 +1933,7 @@ function sendRollup_(ss, fromDay, toDay, subject) {
 
 function complianceCalendarDigest_(ss, fromDay, daysAhead) {
   ensureComplianceSheets_(ss);
+  ensureRecurringCalendar_(ss);
   const entries = sheetRows_(ss, "COMPLIANCE_CALENDAR").filter((r) =>
     String(r.applies || "").toLowerCase() !== "no" &&
     String(r.status || "").toLowerCase() !== "not_applicable" &&
@@ -2154,11 +2156,60 @@ function upsertComplianceCalendar(body, out) {
     } else {
       sheet.appendRow(row);
     }
+    ensureRecurringCalendar_(ss);
     return out({ ok: true, entry: { id: row[0], obligation, authority, frequency, due_date: dueDate, applies: applies ? "yes" : "no", owner, status, notes, evidence_url: evidenceUrl } });
   } finally {
     SpreadsheetApp.flush();
     lock.releaseLock();
   }
+}
+
+function ensureRecurringCalendar_(ss) {
+  const sheet = ss.getSheetByName("COMPLIANCE_CALENDAR");
+  if (!sheet) return;
+  const rows = sheetRows_(ss, "COMPLIANCE_CALENDAR");
+  const today = new Date();
+  const key = (obligation, due) => String(obligation).trim().toLowerCase() + "|" + due;
+  const existing = {};
+  rows.forEach((r) => {
+    if (r.obligation && r.due_date) existing[key(r.obligation, String(r.due_date).slice(0, 10))] = true;
+  });
+  const nextDate = (value, frequency) => {
+    const d = new Date(String(value).slice(0, 10) + "T00:00:00Z");
+    if (isNaN(d.getTime())) return null;
+    if (frequency === "monthly") d.setUTCMonth(d.getUTCMonth() + 1);
+    else if (frequency === "quarterly") d.setUTCMonth(d.getUTCMonth() + 3);
+    else if (frequency === "annual") d.setUTCFullYear(d.getUTCFullYear() + 1);
+    else return null;
+    return d;
+  };
+  rows.forEach((r) => {
+    if (String(r.status).toLowerCase() !== "filed" ||
+        String(r.applies).toLowerCase() === "no" ||
+        !["monthly", "quarterly", "annual"].includes(String(r.frequency).toLowerCase())) return;
+    let due = nextDate(r.due_date, String(r.frequency).toLowerCase());
+    while (due && due <= today) {
+      const dueText = Utilities.formatDate(due, "UTC", "yyyy-MM-dd");
+      if (!existing[key(r.obligation, dueText)]) {
+        sheet.appendRow([
+          id_(), r.obligation, r.authority, r.frequency, dueText, r.applies,
+          r.owner, "open", r.notes || "", "", new Date(), new Date()
+        ]);
+        existing[key(r.obligation, dueText)] = true;
+      }
+      due = nextDate(dueText, String(r.frequency).toLowerCase());
+    }
+    if (due) {
+      const dueText = Utilities.formatDate(due, "UTC", "yyyy-MM-dd");
+      if (!existing[key(r.obligation, dueText)]) {
+        sheet.appendRow([
+          id_(), r.obligation, r.authority, r.frequency, dueText, r.applies,
+          r.owner, "open", r.notes || "", "", new Date(), new Date()
+        ]);
+        existing[key(r.obligation, dueText)] = true;
+      }
+    }
+  });
 }
 
 function sendDigestTest(body, out) {

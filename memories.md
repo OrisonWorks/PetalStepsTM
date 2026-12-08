@@ -1,3 +1,4 @@
+- Recurring compliance calendar entries now generate the next monthly, quarterly, or annual open instance automatically when the current instance is marked Filed; overdue gaps are also generated safely without duplicating existing obligation/date pairs.
 ### 2026-12-08 — Compliance calendar and digest reminders
 
 - Admin → Digest now includes a compliance calendar for accountant-confirmed obligations such as NAPSA, PAYE, ZRA, NHIMA, PACRA, levies, permits, and Workers’ Compensation. Entries track authority, frequency, due date, applicability, owner, status, notes, and evidence URL.
