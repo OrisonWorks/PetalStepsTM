@@ -120,6 +120,8 @@ function doPost(e) {
       return sendDigestTest(body, out);
     if (body.action === "upsertComplianceCalendar")
       return upsertComplianceCalendar(body, out);
+    if (body.action === "upsertMarketBrief")
+      return upsertMarketBrief(body, out);
 
     const model = String(body.model || "").trim();
     const size = Number(body.size);
@@ -1725,6 +1727,10 @@ function doGet(e) {
       ensureRecurringCalendar_(ss);
       return out({ ok: true, entries: sheetRows_(ss, "COMPLIANCE_CALENDAR") });
     }
+    if (kind === "marketBrief") {
+      ensureMarketBriefSheet_(ss);
+      return out({ ok: true, entries: sheetRows_(ss, "MARKET_BRIEF") });
+    }
     return out({ ok: false, error: "unknown kind" });
   } catch (err) {
     return out({ ok: false, error: String(err) });
@@ -1760,6 +1766,7 @@ function dailyDigest() {
   );
   const pettyCash = pettyCashDigest_(ss, today, today);
   const compliance = complianceCalendarDigest_(ss, today, 30);
+  const marketBrief = marketBriefDigest_(ss, today, 30);
   const text =
     "Petal Steps — " +
     today +
@@ -1777,6 +1784,7 @@ function dailyDigest() {
     restock.length +
     "\n\n" + pettyCash +
     "\n\n" + compliance +
+    "\n\n" + marketBrief +
     "\n\n— Petal Steps shop";
   MailApp.sendEmail(
     reportEmail_(),
@@ -1917,6 +1925,7 @@ function sendRollup_(ss, fromDay, toDay, subject) {
   );
   const pettyCash = pettyCashDigest_(ss, fromDay, toDay);
   const compliance = complianceCalendarDigest_(ss, toDay, 30);
+  const marketBrief = marketBriefDigest_(ss, toDay, 30);
   const text =
     "Petal Steps — " + fromDay + " to " + toDay +
     "\n\nPairs marked sold: " + sales.length +
@@ -1927,6 +1936,7 @@ function sendRollup_(ss, fromDay, toDay, subject) {
     "\nInterest taps on WhatsApp order: " + interest.length +
     "\n\n" + pettyCash +
     "\n\n" + compliance +
+    "\n\n" + marketBrief +
     "\n\n— Petal Steps shop";
   MailApp.sendEmail(reportEmail_(), "Petal Steps — " + subject, text);
 }
@@ -1954,6 +1964,81 @@ function complianceCalendarDigest_(ss, fromDay, daysAhead) {
   return lines.length
     ? "Compliance calendar reminders (next " + daysAhead + " days)\n" + lines.join("\n")
     : "Compliance calendar reminders\n  None due or overdue in the next " + daysAhead + " days";
+}
+
+function ensureMarketBriefSheet_(ss) {
+  getOrCreate_(ss, "MARKET_BRIEF", [
+    "ID", "CHANNEL", "TOPIC", "SOURCE_URL", "TITLE", "INSIGHT",
+    "CONTENT_ANGLE", "STATUS", "OBSERVED_DATE", "CREATED_TS", "UPDATED_TS"
+  ]);
+}
+
+function upsertMarketBrief(body, out) {
+  const fields = body.fields || {};
+  const id = String(fields.id || "").trim();
+  const channel = String(fields.channel || "").trim().toLowerCase();
+  const topic = safe_(String(fields.topic || "")).trim();
+  const sourceUrl = String(fields.sourceUrl || "").trim();
+  const title = safe_(String(fields.title || "")).trim();
+  const insight = safe_(String(fields.insight || "")).trim();
+  const contentAngle = safe_(String(fields.contentAngle || "")).trim();
+  const status = String(fields.status || "new").trim().toLowerCase();
+  const observedDate = String(fields.observedDate || "").trim();
+  if (!["reddit", "youtube", "tiktok", "other"].includes(channel) ||
+      !topic || topic.length > 120 || !/^https?:\/\/\S+$/i.test(sourceUrl) ||
+      !title || title.length > 180 || !insight || insight.length > 1000 ||
+      contentAngle.length > 500 || !["new", "approved", "archived"].includes(status) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(observedDate) ||
+      Utilities.formatDate(new Date(observedDate + "T00:00:00Z"), "UTC", "yyyy-MM-dd") !== observedDate) {
+    return out({ ok: false, error: "invalid market brief entry" });
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return out({ ok: false, error: "busy" });
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    ensureMarketBriefSheet_(ss);
+    const sheet = ss.getSheetByName("MARKET_BRIEF");
+    const data = sheet.getDataRange().getValues();
+    const headers = data[0].map((h) => String(h).trim().toLowerCase());
+    const idCol = headers.indexOf("id");
+    const now = new Date();
+    const row = [
+      id || id_(), channel, topic, sourceUrl, title, insight, contentAngle,
+      status, observedDate, now, now
+    ];
+    let found = -1;
+    if (id) for (let i = 1; i < data.length; i++)
+      if (String(data[i][idCol]) === id) { found = i + 1; break; }
+    if (found > 0) sheet.getRange(found, 1, 1, row.length).setValues([row]);
+    else sheet.appendRow(row);
+    return out({ ok: true, entry: {
+      id: row[0], channel, topic, source_url: sourceUrl, title, insight,
+      content_angle: contentAngle, status, observed_date: observedDate
+    }});
+  } finally {
+    SpreadsheetApp.flush();
+    lock.releaseLock();
+  }
+}
+
+function marketBriefDigest_(ss, fromDay, daysAhead) {
+  ensureMarketBriefSheet_(ss);
+  const start = new Date(fromDay + "T00:00:00Z");
+  const end = new Date(start.getTime() + daysAhead * 864e5);
+  const entries = sheetRows_(ss, "MARKET_BRIEF")
+    .filter((r) => ["new", "approved"].includes(String(r.status).toLowerCase()))
+    .map((r) => ({ r, observed: new Date(String(r.observed_date || "") + "T00:00:00Z") }))
+    .filter((x) => !isNaN(x.observed.getTime()) && x.observed >= start && x.observed <= end)
+    .sort((a, b) => b.observed - a.observed)
+    .slice(0, 8);
+  if (!entries.length) return "Market brief\n  No recent public-content findings";
+  return "Market brief (public research; human review required)\n" + entries.map((x) =>
+    "  [" + String(x.r.channel).toUpperCase() + "] " + x.r.title +
+    " — " + x.r.insight +
+    (x.r.content_angle ? "\n    Angle: " + x.r.content_angle : "") +
+    "\n    Source: " + x.r.source_url +
+    (String(x.r.status).toLowerCase() === "new" ? "\n    Status: NEW — review before use" : "")
+  ).join("\n");
 }
 
 function pettyCashDigest_(ss, fromDay, toDay) {
@@ -2218,11 +2303,13 @@ function sendDigestTest(body, out) {
   const now = new Date();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  const marketBrief = marketBriefDigest_(ss, today, 30);
   MailApp.sendEmail(
     recipients,
     "Petal Steps — digest test",
     "This confirms that Petal Steps digest emails are configured correctly.\n\nSent: " +
-      now.toISOString() + "\n\n" + complianceCalendarDigest_(ss, today, 30)
+      now.toISOString() + "\n\n" + complianceCalendarDigest_(ss, today, 30) +
+      "\n\n" + marketBrief
   );
   return out({ ok: true, reportEmails: recipients });
 }
