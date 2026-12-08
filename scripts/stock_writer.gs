@@ -1735,6 +1735,9 @@ function doGet(e) {
       ensureMarketBriefSheet_(ss);
       return out({ ok: true, entries: sheetRows_(ss, "MARKET_BRIEF") });
     }
+    if (kind === "marketBriefSummary") {
+      return out({ ok: true, summary: marketBriefSummary_(ss, 30) });
+    }
     if (kind === "marketBriefSettings") {
       const props = PropertiesService.getScriptProperties();
       return out({
@@ -1780,6 +1783,7 @@ function dailyDigest() {
   const pettyCash = pettyCashDigest_(ss, today, today);
   const compliance = complianceCalendarDigest_(ss, today, 30);
   const marketBrief = marketBriefDigest_(ss, today, 30);
+  const marketInsights = marketBriefInsightsDigest_(ss, today, 30);
   const text =
     "Petal Steps — " +
     today +
@@ -1798,6 +1802,7 @@ function dailyDigest() {
     "\n\n" + pettyCash +
     "\n\n" + compliance +
     "\n\n" + marketBrief +
+    "\n\n" + marketInsights +
     "\n\n— Petal Steps shop";
   MailApp.sendEmail(
     reportEmail_(),
@@ -1939,6 +1944,7 @@ function sendRollup_(ss, fromDay, toDay, subject) {
   const pettyCash = pettyCashDigest_(ss, fromDay, toDay);
   const compliance = complianceCalendarDigest_(ss, toDay, 30);
   const marketBrief = marketBriefDigest_(ss, toDay, 30);
+  const marketInsights = marketBriefInsightsDigest_(ss, toDay, 30);
   const text =
     "Petal Steps — " + fromDay + " to " + toDay +
     "\n\nPairs marked sold: " + sales.length +
@@ -1950,6 +1956,7 @@ function sendRollup_(ss, fromDay, toDay, subject) {
     "\n\n" + pettyCash +
     "\n\n" + compliance +
     "\n\n" + marketBrief +
+    "\n\n" + marketInsights +
     "\n\n— Petal Steps shop";
   MailApp.sendEmail(reportEmail_(), "Petal Steps — " + subject, text);
 }
@@ -2155,6 +2162,65 @@ function marketBriefDigest_(ss, fromDay, daysAhead) {
     "\n    Source: " + x.r.source_url +
     (String(x.r.status).toLowerCase() === "new" ? "\n    Status: NEW — review before use" : "")
   ).join("\n");
+}
+
+function marketBriefSummary_(ss, days) {
+  ensureMarketBriefSheet_(ss);
+  const start = new Date(Date.now() - days * 864e5);
+  const rows = sheetRows_(ss, "MARKET_BRIEF").filter((r) => {
+    const date = new Date(String(r.observed_date || "") + "T00:00:00Z");
+    return ["new", "approved"].includes(String(r.status).toLowerCase()) &&
+      !isNaN(date.getTime()) && date >= start;
+  });
+  const countBy = (field) => {
+    const counts = {};
+    rows.forEach((r) => {
+      const value = String(r[field] || "other").trim() || "other";
+      counts[value] = (counts[value] || 0) + 1;
+    });
+    return Object.keys(counts).sort((a, b) => counts[b] - counts[a])
+      .map((name) => ({ name, count: counts[name] }));
+  };
+  const localPattern = /\b(zambia|zambian|lusaka|kamwala|kitwe|ndola|copperbelt|livingstone|chipata|kabwe)\b/i;
+  const local = rows.filter((r) => localPattern.test(
+    [r.topic, r.title, r.insight, r.content_angle].join(" ")
+  )).length;
+  const highlights = rows
+    .sort((a, b) => String(b.observed_date).localeCompare(String(a.observed_date)))
+    .slice(0, 5)
+    .map((r) => ({
+      title: String(r.title || ""),
+      channel: String(r.channel || ""),
+      insight: String(r.insight || "").slice(0, 300),
+      angle: String(r.content_angle || ""),
+      source_url: String(r.source_url || ""),
+      status: String(r.status || ""),
+    }));
+  return {
+    days, total: rows.length,
+    newCount: rows.filter((r) => String(r.status).toLowerCase() === "new").length,
+    approvedCount: rows.filter((r) => String(r.status).toLowerCase() === "approved").length,
+    localSignals: local, channels: countBy("channel"), topics: countBy("topic"),
+    highlights,
+  };
+}
+
+function marketBriefInsightsDigest_(ss, fromDay, daysAhead) {
+  const summary = marketBriefSummary_(ss, daysAhead);
+  if (!summary.total) return "Market insight summary\n  No reviewed public findings in the last " + daysAhead + " days";
+  const channels = summary.channels.map((x) => x.name + " " + x.count).join(", ");
+  const topics = summary.topics.slice(0, 3).map((x) => x.name + " (" + x.count + ")").join("; ");
+  const highlights = summary.highlights.slice(0, 3).map((x) =>
+    "  • " + x.title + " [" + x.channel + "]" +
+    (x.angle ? " — angle: " + x.angle : "")
+  ).join("\n");
+  return "Market insight summary (last " + daysAhead + " days)\n" +
+    "  " + summary.total + " findings; " + summary.newCount + " new; " +
+    summary.approvedCount + " approved; " + summary.localSignals +
+    " mention Zambia/Lusaka-area signals\n" +
+    "  Channels: " + channels + "\n" +
+    "  Leading topics: " + (topics || "none") +
+    (highlights ? "\n  Highlights:\n" + highlights : "");
 }
 
 function pettyCashDigest_(ss, fromDay, toDay) {
@@ -2425,7 +2491,7 @@ function sendDigestTest(body, out) {
     "Petal Steps — digest test",
     "This confirms that Petal Steps digest emails are configured correctly.\n\nSent: " +
       now.toISOString() + "\n\n" + complianceCalendarDigest_(ss, today, 30) +
-      "\n\n" + marketBrief
+      "\n\n" + marketBrief + "\n\n" + marketBriefInsightsDigest_(ss, today, 30)
   );
   return out({ ok: true, reportEmails: recipients });
 }
