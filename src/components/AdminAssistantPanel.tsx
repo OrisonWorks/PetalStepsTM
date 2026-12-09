@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { complianceUrgencyDecision, leadPriorityDecision, marketFindingDecision, paymentEvidenceDecision } from "@/lib/decision-models";
 
 type Snapshot = {
   analytics?: {
@@ -10,6 +11,8 @@ type Snapshot = {
   };
   pettyCash?: { entries?: Array<{ status?: string; amount?: string | number }> };
   compliance?: { register?: Array<{ status?: string }> };
+  leads?: { leads?: Array<{ model?: string; size?: string; taps?: number; lastTs?: string; status?: string; phone?: string }> };
+  digest?: { marketBriefSummary?: { total?: number; localSignals?: number; channels?: Array<{ name: string; count: number }> } };
 };
 
 function answer(question: string, snapshot: Snapshot) {
@@ -40,6 +43,19 @@ function answer(question: string, snapshot: Snapshot) {
     const o = snapshot.analytics?.outcomes;
     return `${o?.unansweredQuestions ?? 0} customer question${o?.unansweredQuestions === 1 ? "" : "s"} were logged as unanswered, including ${o?.paymentQuestions ?? 0} payment-related question${o?.paymentQuestions === 1 ? "" : "s"}. Review repeated questions and update the storefront FAQ or hand off to WhatsApp.`;
   }
+  if (q.includes("market") || q.includes("zambia") || q.includes("social") || q.includes("insight")) {
+    const summary = snapshot.digest?.marketBriefSummary;
+    return `${summary?.total ?? 0} public market findings are in the current window, including ${summary?.localSignals ?? 0} Zambia/Lusaka-area signals. Review the source-linked highlights in Digest; these are directional findings, not verified market statistics.`;
+  }
+  if (q.includes("priority") || q.includes("risk") || q.includes("decision") || q.includes("urgent")) {
+    const leads = snapshot.leads?.leads || [];
+    const highLeads = leads.filter((lead) => leadPriorityDecision(lead).label === "High follow-up priority").length;
+    const compliance = snapshot.compliance?.register || [];
+    const urgentCompliance = compliance.filter((item) => complianceUrgencyDecision(item).score >= 70).length;
+    const paymentFlags = log.filter((row) => row.action === "question" && /payment|proof|incomplete|mismatch/i.test(String(row.note || "")))
+      .filter((row) => paymentEvidenceDecision({ note: row.note }).score >= 70).length;
+    return `Decision signals: ${highLeads} high-priority lead${highLeads === 1 ? "" : "s"}, ${urgentCompliance} high-urgency compliance item${urgentCompliance === 1 ? "" : "s"}, and ${paymentFlags} payment-evidence flag${paymentFlags === 1 ? "" : "s"}. Each is explainable and read-only; open the relevant section before acting.`;
+  }
   return "I can help with read-only outcomes: open leads, interest-to-sale conversion, unanswered questions, payment demand, low stock, sales evidence, petty-cash approvals, and receipt records.";
 }
 
@@ -53,16 +69,24 @@ export function AdminAssistantPanel() {
     if (!question.trim()) return;
     setLoading(true);
     try {
-      const [analytics, pettyCash, compliance] = await Promise.all([
+      const [analytics, pettyCash, compliance, leads, digest] = await Promise.all([
         fetch("/api/admin/analytics", { cache: "no-store" }).then((r) => r.json()),
         fetch("/api/admin/petty-cash", { cache: "no-store" }).then((r) => r.json()),
         fetch("/api/admin/compliance", { cache: "no-store" }).then((r) => r.json()),
+        fetch("/api/admin/leads", { cache: "no-store" }).then((r) => r.json()),
+        fetch("/api/admin/digest", { cache: "no-store" }).then((r) => r.json()),
       ]);
-      const snapshot = { analytics, pettyCash, compliance };
+      const snapshot = { analytics, pettyCash, compliance, leads, digest };
+      const decisionSnapshot = {
+        leadPriorities: (leads.leads || []).slice(0, 30).map((lead: Parameters<typeof leadPriorityDecision>[0]) => ({ ...lead, decision: leadPriorityDecision(lead) })),
+        complianceUrgency: (compliance.register || []).slice(0, 30).map((item: Parameters<typeof complianceUrgencyDecision>[0]) => ({ ...item, decision: complianceUrgencyDecision(item) })),
+        paymentEvidence: (analytics.log || []).filter((row: { action?: string }) => row.action === "question").slice(-30).map((row: { note?: string }) => ({ decision: paymentEvidenceDecision({ note: row.note }) })),
+        marketSummary: digest.marketBriefSummary || null,
+      };
       const ai = await fetch("/api/admin/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, context: snapshot }),
+        body: JSON.stringify({ question, context: { ...snapshot, decisionSnapshot } }),
       }).then((r) => r.json()).catch(() => ({}));
       setResult(ai.ok ? String(ai.answer) : answer(question, snapshot));
     } catch {
