@@ -2089,23 +2089,32 @@ function runMarketBrief_(report) {
     { name: "youtube", endpoint: "/free/youtube/search" },
     { name: "tiktok", endpoint: "/free/tiktok/search" },
     { name: "reddit", endpoint: "/free/reddit/search" },
+    { name: "instagram", endpoint: "/free/search", domains: "instagram.com" },
+    { name: "facebook", endpoint: "/free/search", domains: "facebook.com" },
   ];
   let calls = 0;
   let added = 0;
   const errors = [];
   marketBriefTopics_().forEach((topic) => channels.forEach((channel) => {
     try {
-      const response = monidRun_(key, channel.endpoint, { query: topic, limit: 5 });
+      const response = channel.domains
+        ? monidRunQuery_(key, channel.endpoint, {
+            query: topic + " Zambia fashion footwear",
+            purpose: "Find public social-market signals relevant to a Zambia footwear retailer",
+            include_domains: channel.domains, location: "ZM", language: "en", page: 0,
+          })
+        : monidRun_(key, channel.endpoint, { query: topic, limit: 5 });
       calls++;
       const items = Array.isArray(response) ? response :
         response && Array.isArray(response.items) ? response.items :
         response && Array.isArray(response.videos) ? response.videos :
-        response && Array.isArray(response.posts) ? response.posts : [];
+        response && Array.isArray(response.posts) ? response.posts :
+        response && Array.isArray(response.results) ? response.results : [];
       items.forEach((item) => {
         const sourceUrl = String(item.url || item.link || "").trim();
-        const title = String(item.title || item.text || "").trim();
+        const title = String(item.title || item.text || item.snippet || "").trim();
         if (!/^https?:\/\/\S+$/i.test(sourceUrl) || !title || existing[sourceUrl]) return;
-        const insight = String(item.text || item.description || item.title || "").trim().slice(0, 1000);
+        const insight = String(item.text || item.description || item.snippet || item.title || "").trim().slice(0, 1000);
         const author = item.channel && item.channel.name ? item.channel.name :
           item.author && (item.author.displayName || item.author.name) ? (item.author.displayName || item.author.name) :
           item.subreddit ? "r/" + item.subreddit : "";
@@ -2141,6 +2150,24 @@ function monidRun_(key, endpoint, body) {
   const data = JSON.parse(response.getContentText() || "{}");
   if (status < 200 || status >= 300 || data.status === "FAILED")
     throw new Error("Monid request failed (" + status + ")");
+  return data.output || data;
+}
+
+function monidRunQuery_(key, endpoint, queryParams) {
+  const response = UrlFetchApp.fetch("https://api.monid.ai/v1/run", {
+    method: "post",
+    contentType: "application/json",
+    headers: { Authorization: "Bearer " + key },
+    payload: JSON.stringify({
+      provider: "tinyfish", endpoint,
+      input: { body: {}, queryParams, pathParams: {} }
+    }),
+    muteHttpExceptions: true,
+  });
+  const status = response.getResponseCode();
+  const data = JSON.parse(response.getContentText() || "{}");
+  if (status < 200 || status >= 300 || data.status === "FAILED")
+    throw new Error("Monid search failed (" + status + ")");
   return data.output || data;
 }
 
