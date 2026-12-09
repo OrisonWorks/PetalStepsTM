@@ -16,13 +16,13 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const title = text(body.title, 100, false) || "Petal Steps preview";
   const message = text(body.message, 300, false) || "A draft campaign preview.";
-  const skus = Array.isArray(body.skus)
+  const skus: string[] = Array.isArray(body.skus)
     ? body.skus.filter((sku: unknown): sku is string => typeof sku === "string").map((sku: string) => sku.trim()).slice(0, 4)
     : [];
   const { products } = await getProducts(true);
   const publicProducts = products.filter((product) => !product.hidden && Object.values(product.stock).some((count) => count > 0));
   const allowed = new Set(publicProducts.map((product) => product.sku));
-  const selected = skus.filter((sku) => allowed.has(sku));
+  const selected = skus.filter((sku: string) => allowed.has(sku));
   const items = (selected.length ? selected : publicProducts.slice(0, 4).map((product) => product.sku))
     .map(campaignPreviewToken);
   const url = new URL("/preview/campaign", req.url);
