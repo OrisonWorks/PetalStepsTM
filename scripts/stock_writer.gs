@@ -1963,6 +1963,7 @@ function sendRollup_(ss, fromDay, toDay, subject) {
   const compliance = complianceCalendarDigest_(ss, toDay, 30);
   const marketBrief = marketBriefDigest_(ss, toDay, 30);
   const marketInsights = marketBriefInsightsDigest_(ss, toDay, 30);
+  const analyticsBrief = analyticsReviewDigest_(rows, sales, interest, receipts, revenue);
   const text =
     "Petal Steps — " + fromDay + " to " + toDay +
     "\n\nPairs marked sold: " + sales.length +
@@ -1975,8 +1976,42 @@ function sendRollup_(ss, fromDay, toDay, subject) {
     "\n\n" + compliance +
     "\n\n" + marketBrief +
     "\n\n" + marketInsights +
+    "\n\n" + analyticsBrief +
     "\n\n— Petal Steps shop";
   MailApp.sendEmail(reportEmail_(), "Petal Steps — " + subject, text);
+}
+
+function analyticsReviewDigest_(rows, sales, interest, receipts, revenue) {
+  const models = {};
+  sales.forEach((r) => {
+    models[r.model] = (models[r.model] || 0) + 1;
+  });
+  const channels = {};
+  interest.forEach((r) => {
+    const match = /(?:^| · )via ([^·]+?)\s*(?:·|$)/i.exec(String(r.note || ""));
+    const channel = match ? match[1].trim() : "Unspecified";
+    channels[channel] = (channels[channel] || 0) + 1;
+  });
+  const top = (values) => Object.keys(values).sort((a, b) => values[b] - values[a])[0];
+  const topModel = top(models);
+  const topChannel = top(channels);
+  const followups = rows.filter((r) => r.action === "lead_followup").length;
+  const lines = [
+    "Weekly analytics review",
+    "  Net sales: " + sales.length + " pairs · estimated revenue K" + revenue.toLocaleString(),
+    "  WhatsApp order taps: " + interest.length,
+    "  Follow-up updates: " + followups,
+    "  Receipts issued: " + receipts.length,
+    topModel ? "  Top sold style: " + topModel + " × " + models[topModel] : "  Top sold style: (none)",
+    topChannel ? "  Top referral channel: " + topChannel + " × " + channels[topChannel] : "  Top referral channel: (not recorded)",
+  ];
+  if (sales.length === 0 && interest.length > 0) {
+    lines.push("  Review next: interest did not become a logged sale; check open leads.");
+  }
+  if (followups > 0) {
+    lines.push("  Review next: confirm follow-up outcomes before changing stock or recording sales.");
+  }
+  return lines.join("\n");
 }
 
 function complianceCalendarDigest_(ss, fromDay, daysAhead) {

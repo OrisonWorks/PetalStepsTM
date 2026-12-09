@@ -1644,6 +1644,30 @@ function AnalyticsPanel({ analytics, products, stockLive }: { analytics: ReturnT
   subs.forEach((s) => subsByDay.set(dayOf(s.ts), (subsByDay.get(dayOf(s.ts)) || 0) + 1));
   const maxSubs = Math.max(1, ...subsByDay.values());
 
+  const weekFrom = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10);
+  const weekNet = netLogRows(data.log).filter(({ r }) => dayOf(r.ts) >= weekFrom);
+  const weekSold = weekNet.reduce((sum, { kind, sign }) => sum + (kind === "sold" ? sign : 0), 0);
+  const weekTaps = weekNet.filter(({ kind }) => kind === "interest").length;
+  const weekRestocks = weekNet.filter(({ kind }) => kind === "restock").length;
+  const weekFollowups = weekNet.filter(({ kind }) => kind === "lead_followup").length;
+  const weekRevenue = weekNet.reduce((sum, { r, kind, sign }) => sum + (kind === "sold" ? sign * salePrice(r, priceBySku) : 0), 0);
+  const weekModels = new Map<string, number>();
+  const weekChannels = new Map<string, number>();
+  weekNet.forEach(({ r, kind, sign }) => {
+    if (kind === "sold") weekModels.set(r.model, (weekModels.get(r.model) || 0) + sign);
+    if (kind !== "interest") return;
+    const match = /(?:^| · )via ([^·]+?)\s*(?:·|$)/i.exec(String(r.note || ""));
+    const channel = match?.[1]?.trim() || "Unspecified";
+    weekChannels.set(channel, (weekChannels.get(channel) || 0) + 1);
+  });
+  const weekTopModel = Array.from(weekModels.entries()).sort((a, b) => b[1] - a[1])[0];
+  const weekTopChannel = Array.from(weekChannels.entries()).sort((a, b) => b[1] - a[1])[0];
+  const weeklyPrompts = [
+    weekSold === 0 && weekTaps > 0 ? "Review open demand: interest did not become a logged sale." : "",
+    (data.outcomes?.openLeads || 0) > 0 ? `${data.outcomes?.openLeads} open lead${data.outcomes?.openLeads === 1 ? "" : "s"} need human follow-up.` : "",
+    weekRestocks > weekSold ? "Restocking exceeded sales; check slow-moving sizes before the next buy." : "",
+  ].filter(Boolean);
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -1678,6 +1702,38 @@ function AnalyticsPanel({ analytics, products, stockLive }: { analytics: ReturnT
         >
           {snapshotLoading ? "Preparing…" : "Export data snapshot"}
         </button>
+      </div>
+      <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="font-semibold text-stone-800">Weekly review</h3>
+            <p className="text-xs text-stone-500">{weekFrom} → {dayOf(new Date())} · Sheet-backed, read-only</p>
+          </div>
+          <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-violet-700">What changed</span>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+          {[
+            ["Sold", weekSold],
+            ["Order taps", weekTaps],
+            ["Restocks", weekRestocks],
+            ["Follow-ups", weekFollowups],
+            ["Revenue", `K${weekRevenue.toLocaleString()}`],
+          ].map(([label, value]) => (
+            <div key={String(label)} className="rounded-xl bg-white px-3 py-2">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-stone-400">{label}</p>
+              <p className="mt-1 text-lg font-semibold text-stone-800">{value}</p>
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 grid gap-3 text-sm text-stone-600 sm:grid-cols-2">
+          <p>{weekTopModel ? <>Top sold style: <strong className="text-stone-800">{weekTopModel[0]}</strong> ({weekTopModel[1]} pairs).</> : "No net sales were logged this week."}</p>
+          <p>{weekTopChannel ? <>Top referral channel: <strong className="text-stone-800">{weekTopChannel[0]}</strong> ({weekTopChannel[1]} taps).</> : "No referral channel was recorded this week."}</p>
+        </div>
+        {weeklyPrompts.length > 0 && (
+          <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            <strong>Review next:</strong> {weeklyPrompts.join(" ")}
+          </div>
+        )}
       </div>
       {!data.receiptsSupported && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
