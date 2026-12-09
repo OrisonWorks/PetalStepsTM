@@ -21,8 +21,9 @@
  *     always to the model's first row (the site reads first non-empty value).
  * POST JSON body: { token, action: "logEvent", event, model, size?, note? }
  *   - Appends a row to the LOG tab: TS, ACTION, MODEL, SIZE, NOTE.
- *     event is "interest" (client tapped order on WhatsApp); sold/restock
- *     writes are logged automatically.
+ *     event is "interest" (client tapped order on WhatsApp) or
+ *     "assistant_feedback" (human evaluation only); sold/restock writes
+ *     are logged automatically.
  * POST JSON body: { token, action: "createReceipt", fields }
  *   - Appends to the RECEIPTS tab and returns an auto-numbered PS-#### id.
  * POST JSON body: { token, action: "sendReceiptEmail", email, subject, body }
@@ -1210,13 +1211,14 @@ function restoreSale(body, out) {
 // ---------- event log ----------
 
 // POST { action: "logEvent", event, model, size?, note? }
-// "interest" events come from public site taps; sold/restock are written
+// "interest" events come from public site taps; assistant_feedback records
+// human evaluation of read-only guidance. Sold/restock are written
 // automatically by the stock path — those events are accepted here too only
 // so the API surface stays simple; the app never sends them directly.
 function logEvent(body, out) {
   const event = String(body.event || "").trim();
   const model = String(body.model || "").trim();
-  if (!["interest", "sold", "restock", "edit", "create", "receipt", "unsubscribe", "compliance", "whatsapp", "question", "lead_followup"].includes(event))
+  if (!["interest", "sold", "restock", "edit", "create", "receipt", "unsubscribe", "compliance", "whatsapp", "question", "lead_followup", "assistant_feedback"].includes(event))
     return out({ ok: false, error: "unknown event" });
   if (!model) return out({ ok: false, error: "model required" });
   if (model.length > 80) return out({ ok: false, error: "model is too long" });
