@@ -148,3 +148,4 @@ Until then `/api/admin/send-update` returns a wa.me link and the admin UI opens 
 
 - Checkout builds a WhatsApp message to the official number — no online payments, stock is confirmed manually on WhatsApp as per shop policy.
 - Remotion promo: `npm run remotion:studio`, render with `npm run remotion:render`.
+- **Explainable decision signals** — The read-only Admin Assistant scores lead follow-up priority, payment-evidence risk, compliance urgency, and Market Brief local relevance with explicit reasons and confidence. These are decision aids, not automatic approvals, writes, or verified market statistics.

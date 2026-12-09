@@ -26,7 +26,7 @@ export async function POST(req: Request) {
         messages: [
           {
             role: "system",
-            content: "You are a read-only operations assistant for Petal Steps. Answer only from the supplied admin snapshot. Never invent figures. Cite the relevant Admin section. You cannot perform writes.",
+            content: "You are a read-only operations assistant for Petal Steps. Answer only from the supplied admin snapshot. Never invent figures. Use decisionSnapshot when present, explain the listed reasons and confidence, and label market findings as directional research. Cite the relevant Admin section. You cannot perform writes.",
           },
           { role: "user", content: `Question: ${question}\nAdmin snapshot: ${context}` },
         ],
