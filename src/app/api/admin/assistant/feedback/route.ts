@@ -17,6 +17,10 @@ export async function POST(req: Request) {
   if (!outcome || !question) {
     return NextResponse.json({ ok: false, error: "Outcome and question are required" }, { status: 400 });
   }
+  const note = `${outcome} · question=${question}${correction ? ` · correction=${correction}` : ""}`;
+  if (note.length > 300) {
+    return NextResponse.json({ ok: false, error: "Keep the question and correction within 300 characters total" }, { status: 400 });
+  }
   const url = process.env.STOCK_WRITER_URL;
   const token = process.env.STOCK_WRITER_TOKEN;
   if (!url || !token) {
@@ -31,7 +35,7 @@ export async function POST(req: Request) {
         action: "logEvent",
         event: "assistant_feedback",
         model: "assistant",
-        note: `${outcome} · question=${question}${correction ? ` · correction=${correction}` : ""}`,
+        note,
       }),
       redirect: "manual",
       cache: "no-store",
