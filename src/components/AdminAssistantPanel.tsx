@@ -61,13 +61,22 @@ function answer(question: string, snapshot: Snapshot) {
 
 export function AdminAssistantPanel() {
   const [question, setQuestion] = useState("");
+  const [askedQuestion, setAskedQuestion] = useState("");
   const [result, setResult] = useState("");
   const [loading, setLoading] = useState(false);
+  const [feedback, setFeedback] = useState<"correct" | "needs_correction" | "">("");
+  const [correction, setCorrection] = useState("");
+  const [feedbackStatus, setFeedbackStatus] = useState("");
 
   const ask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!question.trim()) return;
+    const currentQuestion = question.trim();
+    setAskedQuestion(currentQuestion);
     setLoading(true);
+    setFeedback("");
+    setCorrection("");
+    setFeedbackStatus("");
     try {
       const [analytics, pettyCash, compliance, leads, digest] = await Promise.all([
         fetch("/api/admin/analytics", { cache: "no-store" }).then((r) => r.json()),
@@ -96,6 +105,22 @@ export function AdminAssistantPanel() {
     }
   };
 
+  const submitFeedback = async (outcome: "correct" | "needs_correction") => {
+    setFeedback(outcome);
+    if (outcome === "needs_correction" && !correction.trim()) {
+      setFeedbackStatus("Add the correction, then save it.");
+      return;
+    }
+    setFeedbackStatus("Saving evaluation…");
+    const response = await fetch("/api/admin/assistant/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ outcome, question: askedQuestion, correction }),
+    }).catch(() => null);
+    const data = await response?.json().catch(() => ({}));
+    setFeedbackStatus(data?.ok ? "Saved for model review." : "Could not save evaluation.");
+  };
+
   return (
     <section className="rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50 to-white p-5">
       <p className="text-xs font-semibold uppercase tracking-wide text-violet-600">Read-only assistant</p>
@@ -114,6 +139,47 @@ export function AdminAssistantPanel() {
         </button>
       </form>
       {result && <p className="mt-4 rounded-xl bg-white p-3 text-sm text-stone-700">{result}</p>}
+      {result && (
+        <div className="mt-3 rounded-xl border border-violet-100 bg-white p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-violet-600">Human evaluation</p>
+          <p className="mt-1 text-xs text-stone-500">Grade this answer to improve future decision guidance. This only records evaluation feedback.</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => submitFeedback("correct")}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${feedback === "correct" ? "border-emerald-300 bg-emerald-50 text-emerald-700" : "border-stone-200 text-stone-600"}`}
+            >
+              Correct
+            </button>
+            <button
+              type="button"
+              onClick={() => submitFeedback("needs_correction")}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${feedback === "needs_correction" ? "border-amber-300 bg-amber-50 text-amber-700" : "border-stone-200 text-stone-600"}`}
+            >
+              Needs correction
+            </button>
+          </div>
+          {feedback === "needs_correction" && (
+            <>
+              <textarea
+                value={correction}
+                onChange={(e) => setCorrection(e.target.value)}
+                placeholder="What should the Assistant have said?"
+                aria-label="Assistant correction"
+                className="mt-2 min-h-16 w-full rounded-lg border border-stone-200 px-2 py-1.5 text-xs outline-none focus:border-violet-300"
+              />
+              <button
+                type="button"
+                onClick={() => submitFeedback("needs_correction")}
+                className="mt-2 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white"
+              >
+                Save correction
+              </button>
+            </>
+          )}
+          {feedbackStatus && <p className="mt-2 text-xs text-stone-500">{feedbackStatus}</p>}
+        </div>
+      )}
       <p className="mt-3 text-xs text-stone-400">AI provider integration can be enabled later; write actions will always require explicit confirmation.</p>
     </section>
   );
