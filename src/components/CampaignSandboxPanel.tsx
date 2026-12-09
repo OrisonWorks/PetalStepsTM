@@ -20,7 +20,7 @@ export function CampaignSandboxPanel({ products }: { products: Product[] }) {
     );
   };
   const buildLink = () => {
-    const selected = picked.length ? picked : inStock.slice(0, 4).map((product) => String(product.id));
+    const selected = picked.length ? picked : inStock.slice(0, 4).map((product) => product.img);
     const params = new URLSearchParams({ title: title.trim() || "Petal Steps preview", message: message.trim(), items: selected.join(",") });
     setLink(`${window.location.origin}/preview/campaign?${params.toString()}`);
   };
@@ -38,8 +38,8 @@ export function CampaignSandboxPanel({ products }: { products: Product[] }) {
         <textarea value={message} onChange={(e) => setMessage(e.target.value)} maxLength={300} rows={3} placeholder="Campaign message" aria-label="Campaign message" className="mt-2 w-full resize-y rounded-lg border border-rose-100 px-3 py-2 text-sm outline-none focus:border-rose-300" />
         <p className="mt-3 text-xs font-semibold text-stone-500">Feature up to 4 in-stock styles:</p>
         <div className="mt-2 flex flex-wrap gap-2">
-          {inStock.slice(0, 24).map((product) => (
-            <button key={product.id} type="button" onClick={() => toggle(String(product.id))} className={`rounded-full border px-3 py-1 text-xs font-semibold ${picked.includes(String(product.id)) ? "border-rose-400 bg-rose-50 text-rose-600" : "border-stone-200 text-stone-500 hover:border-rose-200"}`}>
+          {inStock.map((product) => (
+            <button key={product.img} type="button" onClick={() => toggle(product.img)} className={`rounded-full border px-3 py-1 text-xs font-semibold ${picked.includes(product.img) ? "border-rose-400 bg-rose-50 text-rose-600" : "border-stone-200 text-stone-500 hover:border-rose-200"}`}>
               {product.name}
             </button>
           ))}
