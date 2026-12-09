@@ -2566,14 +2566,40 @@ function sendDigestTest(body, out) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
   const marketBrief = marketBriefDigest_(ss, today, 30);
+  const analyticsCheck = analyticsTestDigest_(ss, today);
   MailApp.sendEmail(
     recipients,
     "Petal Steps — digest test",
     "This confirms that Petal Steps digest emails are configured correctly.\n\nSent: " +
       now.toISOString() + "\n\n" + complianceCalendarDigest_(ss, today, 30) +
-      "\n\n" + marketBrief + "\n\n" + marketBriefInsightsDigest_(ss, today, 30)
+      "\n\n" + marketBrief + "\n\n" + marketBriefInsightsDigest_(ss, today, 30) +
+      "\n\n" + analyticsCheck
   );
   return out({ ok: true, reportEmails: recipients });
+}
+
+function analyticsTestDigest_(ss, today) {
+  const start = new Date(today + "T00:00:00Z");
+  start.setUTCDate(start.getUTCDate() - 6);
+  const fromDay = Utilities.formatDate(start, Session.getScriptTimeZone(), "yyyy-MM-dd");
+  const rows = sheetRows_(ss, "LOG").filter((r) => {
+    const day = String(r.ts || "").slice(0, 10);
+    return day >= fromDay && day <= today;
+  });
+  const receipts = sheetRows_(ss, "RECEIPTS").filter((r) => {
+    const day = String(r.date || "").slice(0, 10);
+    return day >= fromDay && day <= today;
+  });
+  const count = (action) => rows.filter((r) => r.action === action).length;
+  return [
+    "Analytics delivery check (last 7 days)",
+    "  Raw sales events: " + count("sold"),
+    "  WhatsApp order taps: " + count("interest"),
+    "  Restock events: " + count("restock"),
+    "  Follow-up updates: " + count("lead_followup"),
+    "  Receipts available: " + receipts.length,
+    "  Scheduled weekly emails include the full netted analytics review.",
+  ].join("\n");
 }
 
 // Run ONCE from the editor (Run ▶): creates the scheduled jobs. Safe to
