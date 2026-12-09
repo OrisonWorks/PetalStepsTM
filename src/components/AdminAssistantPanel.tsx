@@ -61,6 +61,7 @@ function answer(question: string, snapshot: Snapshot) {
 
 export function AdminAssistantPanel() {
   const [question, setQuestion] = useState("");
+  const [askedQuestion, setAskedQuestion] = useState("");
   const [result, setResult] = useState("");
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<"correct" | "needs_correction" | "">("");
@@ -70,6 +71,8 @@ export function AdminAssistantPanel() {
   const ask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!question.trim()) return;
+    const currentQuestion = question.trim();
+    setAskedQuestion(currentQuestion);
     setLoading(true);
     setFeedback("");
     setCorrection("");
@@ -112,7 +115,7 @@ export function AdminAssistantPanel() {
     const response = await fetch("/api/admin/assistant/feedback", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ outcome, question, correction }),
+      body: JSON.stringify({ outcome, question: askedQuestion, correction }),
     }).catch(() => null);
     const data = await response?.json().catch(() => ({}));
     setFeedbackStatus(data?.ok ? "Saved for model review." : "Could not save evaluation.");
