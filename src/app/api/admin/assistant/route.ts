@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { ADMIN_COOKIE, cookieAuthed } from "@/lib/admin-auth";
 import { text } from "@/lib/validation";
+import { OPERATIONS_KNOWLEDGE } from "@/lib/operations-knowledge";
 
 export async function POST(req: Request) {
   const store = await cookies();
@@ -15,7 +16,7 @@ export async function POST(req: Request) {
   if (!apiKey) return NextResponse.json({ ok: false, configured: false }, { status: 503 });
   const endpoint = process.env.AI_BASE_URL || "https://api.openai.com/v1/chat/completions";
   const model = process.env.AI_MODEL || "gpt-4o-mini";
-  const context = JSON.stringify(body.context || {}).slice(0, 20000);
+  const context = JSON.stringify({ ...body.context, operationsKnowledge: OPERATIONS_KNOWLEDGE }).slice(0, 22000);
   try {
     const response = await fetch(endpoint, {
       method: "POST",
@@ -26,7 +27,7 @@ export async function POST(req: Request) {
         messages: [
           {
             role: "system",
-            content: "You are a read-only operations assistant for Petal Steps. Answer only from the supplied admin snapshot. Never invent figures. Use decisionSnapshot when present, explain the listed reasons and confidence, and label market findings as directional research. Cite the relevant Admin section. You cannot perform writes.",
+            content: "You are a read-only operations assistant for Petal Steps. Answer only from the supplied admin snapshot and operationsKnowledge. Never invent figures. Use decisionSnapshot when present, explain the listed reasons and confidence, and label market findings as directional research. Cite the relevant Admin section and name the relevant knowledge source when answering a policy question. You cannot perform writes, contact customers, approve sales, or bypass evidence gates.",
           },
           { role: "user", content: `Question: ${question}\nAdmin snapshot: ${context}` },
         ],

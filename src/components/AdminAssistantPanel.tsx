@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { complianceUrgencyDecision, leadPriorityDecision, marketFindingDecision, paymentEvidenceDecision } from "@/lib/decision-models";
+import { OPERATIONS_KNOWLEDGE, relevantOperationsKnowledge } from "@/lib/operations-knowledge";
 
 type Snapshot = {
   analytics?: {
@@ -46,6 +47,10 @@ function answer(question: string, snapshot: Snapshot) {
   if (q.includes("market") || q.includes("zambia") || q.includes("social") || q.includes("insight")) {
     const summary = snapshot.digest?.marketBriefSummary;
     return `${summary?.total ?? 0} public market findings are in the current window, including ${summary?.localSignals ?? 0} Zambia/Lusaka-area signals. Review the source-linked highlights in Digest; these are directional findings, not verified market statistics.`;
+  }
+  const knowledge = relevantOperationsKnowledge(question);
+  if (knowledge.length && (q.includes("can i") || q.includes("how") || q.includes("policy") || q.includes("rule") || q.includes("allow"))) {
+    return knowledge.slice(0, 2).map((entry) => `${entry.title}: ${entry.summary} Source: ${entry.source}. Guardrail: ${entry.guardrail}`).join(" ");
   }
   if (q.includes("priority") || q.includes("risk") || q.includes("decision") || q.includes("urgent")) {
     const leads = snapshot.leads?.leads || [];
@@ -95,7 +100,14 @@ export function AdminAssistantPanel() {
       const ai = await fetch("/api/admin/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, context: { ...snapshot, decisionSnapshot } }),
+        body: JSON.stringify({
+          question,
+          context: {
+            ...snapshot,
+            decisionSnapshot,
+            operationsKnowledge: relevantOperationsKnowledge(question),
+          },
+        }),
       }).then((r) => r.json()).catch(() => ({}));
       setResult(ai.ok ? String(ai.answer) : answer(question, snapshot));
     } catch {
@@ -181,6 +193,19 @@ export function AdminAssistantPanel() {
         </div>
       )}
       <p className="mt-3 text-xs text-stone-400">AI provider integration can be enabled later; write actions will always require explicit confirmation.</p>
+      <div className="mt-4 border-t border-violet-100 pt-4">
+        <p className="text-xs font-semibold uppercase tracking-wide text-violet-600">Operations knowledge map</p>
+        <p className="mt-1 text-xs text-stone-500">Source-grounded rules the Assistant uses for policy answers.</p>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          {OPERATIONS_KNOWLEDGE.map((entry) => (
+            <article key={entry.id} className="rounded-lg border border-violet-50 bg-violet-50/40 p-2">
+              <p className="text-xs font-semibold text-stone-700">{entry.title}</p>
+              <p className="mt-1 text-[11px] leading-4 text-stone-500">{entry.summary}</p>
+              <p className="mt-1 text-[10px] text-violet-600">Source: {entry.source}</p>
+            </article>
+          ))}
+        </div>
+      </div>
     </section>
   );
 }
