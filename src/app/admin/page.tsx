@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { toast } from "sonner";
 import type { Product } from "@/lib/products";
@@ -1995,7 +1995,8 @@ function LeadsPanel({ products }: { products: Product[] }) {
           </thead>
           <tbody>
             {pg.slice.map((r) => (
-              <tr key={`${r.l.model}-${r.l.size}`} className="border-t border-rose-50">
+              <Fragment key={`${r.l.model}-${r.l.size}`}>
+              <tr className="border-t border-rose-50">
                 <td className="py-1.5 font-semibold text-stone-700">{r.p?.name || r.l.model} <span className="font-normal text-stone-400">{r.l.model}</span></td>
                 <td className="py-1.5 text-stone-500">EU {r.l.size}</td>
                 <td className="py-1.5">
@@ -2047,7 +2048,7 @@ function LeadsPanel({ products }: { products: Product[] }) {
                 </td>
               </tr>
               {expanded === `${r.l.model}-${r.l.size}` && (
-                <tr key={`${r.l.model}-${r.l.size}-context`} className="border-t border-rose-50 bg-rose-50/30">
+                <tr className="border-t border-rose-50 bg-rose-50/30">
                   <td colSpan={6} className="py-2 text-xs text-stone-500">
                     <span className="font-semibold text-stone-700">Consent-aware timeline:</span>{" "}
                     {r.l.who || r.l.phone ? `Follow-up contact: ${r.l.who || "named client"}${r.l.phone ? ` · ${r.l.phone}` : ""}. ` : "No consented contact details recorded. "}
@@ -2059,6 +2060,7 @@ function LeadsPanel({ products }: { products: Product[] }) {
                   </td>
                 </tr>
               )}
+              </Fragment>
             ))}
           </tbody>
         </table>
