@@ -9,7 +9,7 @@ export function CampaignSandboxPanel({ products }: { products: Product[] }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [link, setLink] = useState("");
 
-  const inStock = useMemo(() => products.filter((product) => Object.values(product.stock).some((count) => count > 0)), [products]);
+  const inStock = useMemo(() => products.filter((product) => !product.hidden && Object.values(product.stock).some((count) => count > 0)), [products]);
   const toggle = (id: string) => {
     setPicked((current) =>
       current.includes(id)
