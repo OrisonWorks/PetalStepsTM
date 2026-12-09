@@ -1513,6 +1513,7 @@ function Bar({ label, value, max, color = "bg-rose-400" }: { label: string; valu
 function AnalyticsPanel({ analytics, products, stockLive }: { analytics: ReturnType<typeof useAnalytics>; products: Product[]; stockLive: boolean }) {
   const { data, loading, reload } = analytics;
   const [range, setRange] = useState(14);
+  const [snapshotLoading, setSnapshotLoading] = useState(false);
   if (loading || !data) {
     return (
       <div className="rounded-2xl border border-rose-100 bg-white p-6 text-center">
@@ -1653,6 +1654,30 @@ function AnalyticsPanel({ analytics, products, stockLive }: { analytics: ReturnT
           </button>
         ))}
         <button onClick={reload} className="ml-auto rounded-lg border border-stone-200 px-3 py-1 text-xs font-semibold text-stone-500">Refresh</button>
+        <button
+          onClick={async () => {
+            setSnapshotLoading(true);
+            try {
+              const response = await fetch(`/api/admin/analytics/snapshot?days=${range}`, { cache: "no-store" });
+              const data = await response.json();
+              if (!response.ok || !data.ok) throw new Error(data.error || "Snapshot unavailable");
+              const blob = new Blob([JSON.stringify(data.snapshot, null, 2)], { type: "application/json" });
+              const link = document.createElement("a");
+              link.href = URL.createObjectURL(blob);
+              link.download = `petal-steps-analytics-${range}d.json`;
+              link.click();
+              URL.revokeObjectURL(link.href);
+            } catch {
+              toast.error("Could not create analytics snapshot");
+            } finally {
+              setSnapshotLoading(false);
+            }
+          }}
+          className="rounded-lg border border-violet-200 px-3 py-1 text-xs font-semibold text-violet-600 disabled:opacity-50"
+          disabled={snapshotLoading}
+        >
+          {snapshotLoading ? "Preparing…" : "Export data snapshot"}
+        </button>
       </div>
       {!data.receiptsSupported && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
