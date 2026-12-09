@@ -19,10 +19,14 @@ export function CampaignSandboxPanel({ products }: { products: Product[] }) {
           : current
     );
   };
-  const buildLink = () => {
-    const selected = picked.length ? picked : inStock.slice(0, 4).map((product) => product.sku);
-    const params = new URLSearchParams({ title: title.trim() || "Petal Steps preview", message: message.trim(), items: selected.join(",") });
-    setLink(`${window.location.origin}/preview/campaign?${params.toString()}`);
+  const buildLink = async () => {
+    const response = await fetch("/api/admin/campaign-preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title, message, skus: picked }),
+    }).catch(() => null);
+    const data = await response?.json().catch(() => ({}));
+    if (data?.ok && data.previewUrl) setLink(data.previewUrl);
   };
   const copyLink = async () => {
     if (!link) return;

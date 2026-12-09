@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { getProducts } from "@/lib/sheet-products";
 import { toClientProduct } from "@/lib/products";
+import { campaignPreviewToken } from "@/lib/campaign-preview";
 
 type Props = { searchParams: Promise<{ title?: string; message?: string; items?: string }> };
 
@@ -12,7 +13,7 @@ export default async function CampaignPreview({ searchParams }: Props) {
   const requested = new Set((params.items || "").split(",").filter(Boolean));
   const { products } = await getProducts();
   const selected = products
-    .filter((product) => requested.has(product.sku))
+    .filter((product) => requested.has(campaignPreviewToken(product.sku)))
     .slice(0, 4)
     .map(toClientProduct);
 
