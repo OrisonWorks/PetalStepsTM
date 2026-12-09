@@ -20,7 +20,7 @@ export function CampaignSandboxPanel({ products }: { products: Product[] }) {
     );
   };
   const buildLink = () => {
-    const selected = picked.length ? picked : inStock.slice(0, 4).map((product) => product.img);
+    const selected = picked.length ? picked : inStock.slice(0, 4).map((product) => product.sku);
     const params = new URLSearchParams({ title: title.trim() || "Petal Steps preview", message: message.trim(), items: selected.join(",") });
     setLink(`${window.location.origin}/preview/campaign?${params.toString()}`);
   };
@@ -39,7 +39,7 @@ export function CampaignSandboxPanel({ products }: { products: Product[] }) {
         <p className="mt-3 text-xs font-semibold text-stone-500">Feature up to 4 in-stock styles:</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {inStock.map((product) => (
-            <button key={product.img} type="button" onClick={() => toggle(product.img)} className={`rounded-full border px-3 py-1 text-xs font-semibold ${picked.includes(product.img) ? "border-rose-400 bg-rose-50 text-rose-600" : "border-stone-200 text-stone-500 hover:border-rose-200"}`}>
+            <button key={product.sku} type="button" onClick={() => toggle(product.sku)} className={`rounded-full border px-3 py-1 text-xs font-semibold ${picked.includes(product.sku) ? "border-rose-400 bg-rose-50 text-rose-600" : "border-stone-200 text-stone-500 hover:border-rose-200"}`}>
               {product.name}
             </button>
           ))}

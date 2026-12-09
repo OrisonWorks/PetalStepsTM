@@ -12,7 +12,7 @@ export default async function CampaignPreview({ searchParams }: Props) {
   const requested = new Set((params.items || "").split(",").filter(Boolean));
   const { products } = await getProducts();
   const selected = products
-    .filter((product) => requested.has(product.img))
+    .filter((product) => requested.has(product.sku))
     .slice(0, 4)
     .map(toClientProduct);
 
