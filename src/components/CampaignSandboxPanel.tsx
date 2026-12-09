@@ -8,6 +8,7 @@ export function CampaignSandboxPanel({ products }: { products: Product[] }) {
   const [message, setMessage] = useState("A mobile-first preview for your next WhatsApp Status or Lookbook idea.");
   const [picked, setPicked] = useState<string[]>([]);
   const [link, setLink] = useState("");
+  const [status, setStatus] = useState("");
 
   const inStock = useMemo(() => products.filter((product) => !product.hidden && Object.values(product.stock).some((count) => count > 0)), [products]);
   const toggle = (id: string) => {
@@ -19,10 +20,20 @@ export function CampaignSandboxPanel({ products }: { products: Product[] }) {
           : current
     );
   };
-  const buildLink = () => {
-    const selected = picked.length ? picked : inStock.slice(0, 4).map((product) => product.sku);
-    const params = new URLSearchParams({ title: title.trim() || "Petal Steps preview", message: message.trim(), items: selected.join(",") });
-    setLink(`${window.location.origin}/preview/campaign?${params.toString()}`);
+  const buildLink = async () => {
+    setLink("");
+    setStatus("");
+    const response = await fetch("/api/admin/campaign-preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title, message, skus: picked }),
+    }).catch(() => null);
+    const data = await response?.json().catch(() => ({}));
+    if (data?.ok && data.previewUrl) {
+      setLink(data.previewUrl);
+      return;
+    }
+    setStatus(data?.error || "Could not build the preview link. Try again.");
   };
   const copyLink = async () => {
     if (!link) return;
@@ -45,6 +56,7 @@ export function CampaignSandboxPanel({ products }: { products: Product[] }) {
           ))}
         </div>
         <button type="button" onClick={buildLink} className="mt-4 rounded-lg bg-rose-500 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-600">Build preview link</button>
+        {status && <p role="alert" className="mt-2 text-sm font-semibold text-rose-700">{status}</p>}
       </div>
       {link && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
