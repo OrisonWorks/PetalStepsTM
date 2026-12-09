@@ -74,7 +74,7 @@ def mirror(snapshot: dict, output: Path) -> None:
         connection.execute("delete from analytics_demand_by_channel where generated_at = ?", [generated_at])
         connection.execute(
             """
-            insert into analytics_snapshots values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            insert or replace into analytics_snapshots values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             [
                 generated_at,
