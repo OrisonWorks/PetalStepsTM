@@ -11,9 +11,10 @@ export default async function CampaignPreview({ searchParams }: Props) {
   const title = params.title?.slice(0, 100) || "Petal Steps preview";
   const message = params.message?.slice(0, 300) || "A draft campaign preview.";
   const requested = new Set((params.items || "").split(",").filter(Boolean));
+  const legacy = !params.version;
   const { products } = await getProducts();
   const selected = products
-    .filter((product) => requested.has(campaignPreviewToken(product.sku)))
+    .filter((product) => requested.has(campaignPreviewToken(product.sku)) || (legacy && requested.has(product.sku)))
     .slice(0, 4)
     .map(toClientProduct);
 

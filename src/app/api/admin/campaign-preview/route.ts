@@ -10,6 +10,9 @@ export async function POST(req: Request) {
   if (!cookieAuthed(store.get(ADMIN_COOKIE)?.value)) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
+  if (!process.env.CAMPAIGN_PREVIEW_SECRET) {
+    return NextResponse.json({ ok: false, error: "Campaign preview secret is not configured" }, { status: 503 });
+  }
   const body = await req.json().catch(() => ({}));
   const title = text(body.title, 100, false) || "Petal Steps preview";
   const message = text(body.message, 300, false) || "A draft campaign preview.";
@@ -26,5 +29,6 @@ export async function POST(req: Request) {
   url.searchParams.set("title", title);
   url.searchParams.set("message", message);
   url.searchParams.set("items", items.join(","));
+  url.searchParams.set("version", "2");
   return NextResponse.json({ ok: true, previewUrl: url.toString() });
 }
