@@ -4,7 +4,7 @@ import { getProducts } from "@/lib/sheet-products";
 import { toClientProduct } from "@/lib/products";
 import { campaignPreviewToken } from "@/lib/campaign-preview";
 
-type Props = { searchParams: Promise<{ title?: string; message?: string; items?: string }> };
+type Props = { searchParams: Promise<{ title?: string; message?: string; items?: string; version?: string }> };
 
 export default async function CampaignPreview({ searchParams }: Props) {
   const params = await searchParams;
