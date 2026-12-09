@@ -93,14 +93,12 @@ def mirror(snapshot: dict, output: Path) -> None:
                 metrics["receiptRevenue"],
             ],
         )
-        connection.executemany(
-            "insert into analytics_demand_by_size values (?, ?, ?, ?)",
-            [(generated_at, row["size"], row["taps"], row["sold"]) for row in snapshot["demandBySize"]],
-        )
-        connection.executemany(
-            "insert into analytics_demand_by_channel values (?, ?, ?)",
-            [(generated_at, row["channel"], row["events"]) for row in snapshot["demandByChannel"]],
-        )
+        size_rows = [(generated_at, row["size"], row["taps"], row["sold"]) for row in snapshot["demandBySize"]]
+        if size_rows:
+            connection.executemany("insert into analytics_demand_by_size values (?, ?, ?, ?)", size_rows)
+        channel_rows = [(generated_at, row["channel"], row["events"]) for row in snapshot["demandByChannel"]]
+        if channel_rows:
+            connection.executemany("insert into analytics_demand_by_channel values (?, ?, ?)", channel_rows)
         connection.execute("commit")
     except Exception:
         connection.execute("rollback")
