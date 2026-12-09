@@ -25,7 +25,7 @@ export async function GET() {
       );
     }
     const leads = (Array.isArray(data.leads) ? data.leads : [])
-      .map((r: { model?: unknown; size?: unknown; taps?: unknown; lastTs?: unknown; who?: unknown; phone?: unknown; status?: unknown; followupTs?: unknown }) => ({
+      .map((r: { model?: unknown; size?: unknown; taps?: unknown; lastTs?: unknown; who?: unknown; phone?: unknown; status?: unknown; followupTs?: unknown; history?: unknown }) => ({
         model: String(r?.model || ""),
         size: String(r?.size || ""),
         taps: parseInt(String(r?.taps), 10) || 0,
@@ -34,6 +34,17 @@ export async function GET() {
         phone: String(r?.phone || ""),
         status: String(r?.status || "open"),
         followupTs: String(r?.followupTs || ""),
+        history: Array.isArray(r?.history)
+          ? r.history
+            .filter((event): event is { type?: unknown; ts?: unknown; status?: unknown; consented?: unknown } => Boolean(event && typeof event === "object"))
+            .map((event) => ({
+              type: String(event.type || ""),
+              ts: String(event.ts || ""),
+              status: String(event.status || ""),
+              consented: event.consented === true,
+            }))
+            .filter((event) => event.type && event.ts)
+          : [],
       }))
       .filter((r: { model: string }) => r.model);
     return NextResponse.json({ ok: true, leads });

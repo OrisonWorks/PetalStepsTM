@@ -1838,7 +1838,8 @@ function RepeatersTable({ repeaters }: { repeaters: [string, { name: string; cou
   );
 }
 
-type Lead = { model: string; size: string; taps: number; lastTs: string; who?: string; phone?: string; status?: string; followupTs?: string };
+type LeadEvent = { type: string; ts: string; status?: string; consented?: boolean };
+type Lead = { model: string; size: string; taps: number; lastTs: string; who?: string; phone?: string; status?: string; followupTs?: string; history?: LeadEvent[] };
 
 // Order taps that never became a sale — unfilled demand to follow up on
 // or restock. Matches each lead to its product for name + stock status.
@@ -1848,6 +1849,7 @@ function LeadsPanel({ products }: { products: Product[] }) {
   const [show, setShow] = useState<"all" | "stocked" | "restock">("all");
   const [status, setStatus] = useState<"all" | "open" | "contacted" | "waiting" | "converted" | "closed">("all");
   const [search, setSearch] = useState("");
+  const [expanded, setExpanded] = useState("");
 
   const load = async () => {
     setState("loading");
@@ -2035,8 +2037,28 @@ function LeadsPanel({ products }: { products: Product[] }) {
                   >
                     {["open", "contacted", "waiting", "converted", "closed"].map((value) => <option key={value} value={value}>{value}</option>)}
                   </select>
+                  <button
+                    type="button"
+                    onClick={() => setExpanded((current) => current === `${r.l.model}-${r.l.size}` ? "" : `${r.l.model}-${r.l.size}`)}
+                    className="mt-1 block text-[10px] font-semibold text-rose-500 underline"
+                  >
+                    {expanded === `${r.l.model}-${r.l.size}` ? "Hide context" : "View context"}
+                  </button>
                 </td>
               </tr>
+              {expanded === `${r.l.model}-${r.l.size}` && (
+                <tr key={`${r.l.model}-${r.l.size}-context`} className="border-t border-rose-50 bg-rose-50/30">
+                  <td colSpan={6} className="py-2 text-xs text-stone-500">
+                    <span className="font-semibold text-stone-700">Consent-aware timeline:</span>{" "}
+                    {r.l.who || r.l.phone ? `Follow-up contact: ${r.l.who || "named client"}${r.l.phone ? ` · ${r.l.phone}` : ""}. ` : "No consented contact details recorded. "}
+                    {(r.l.history || []).map((event, index) => (
+                      <span key={`${event.ts}-${index}`} className="ml-2 inline-block">
+                        {event.type === "interest" ? "Interest" : `Follow-up: ${event.status || "updated"}`} · {String(event.ts).slice(0, 10)}
+                      </span>
+                    ))}
+                  </td>
+                </tr>
+              )}
             ))}
           </tbody>
         </table>
