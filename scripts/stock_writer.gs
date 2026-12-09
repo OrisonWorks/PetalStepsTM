@@ -1692,8 +1692,14 @@ function doGet(e) {
         if (!dead[i] && r.action === "lead_followup") {
           const key = r.model + "|" + r.size;
           const status = /(?:^|;\s*)status=([a-z]+)/i.exec(String(r.note || ""));
-          if (status && (!followups[key] || String(r.ts) >= String(followups[key].ts)))
-            followups[key] = { status: status[1].toLowerCase(), ts: r.ts };
+          if (status) {
+            if (!followups[key]) followups[key] = { status: "open", ts: "", history: [] };
+            followups[key].history.push({ type: "followup", ts: r.ts, status: status[1].toLowerCase() });
+            if (String(r.ts) >= String(followups[key].ts)) {
+              followups[key].status = status[1].toLowerCase();
+              followups[key].ts = r.ts;
+            }
+          }
           return;
         }
         if (dead[i] || r.action !== "interest") return;
@@ -1704,8 +1710,9 @@ function doGet(e) {
         // Contact rides in the note as `· for NAME · tel PHONE` when the
         // client consented at checkout — the newest tap wins. Rows arrive in
         // write order, so >= keeps the later row when two taps share a second.
-        if (!leads[key]) leads[key] = { model: r.model, size: r.size, taps: 0, lastTs: "", who: "", phone: "", status: "open", followupTs: "" };
+        if (!leads[key]) leads[key] = { model: r.model, size: r.size, taps: 0, lastTs: "", who: "", phone: "", status: "open", followupTs: "", history: [] };
         leads[key].taps++;
+        leads[key].history.push({ type: "interest", ts: r.ts, consented: / · for [^·]+ · tel [^·]+/.test(String(r.note || "")) });
         if (String(r.ts) >= String(leads[key].lastTs)) {
           leads[key].lastTs = r.ts;
           const who = / · for ([^·]+?) · tel ([^·]+?)\s*(?:·|$)/.exec(String(r.note || ""));
@@ -1717,7 +1724,10 @@ function doGet(e) {
         if (followups[key]) {
           leads[key].status = followups[key].status;
           leads[key].followupTs = followups[key].ts;
+          leads[key].history = leads[key].history.concat(followups[key].history);
         }
+        leads[key].history.sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
+        leads[key].history = leads[key].history.slice(-12);
       });
       return out({ ok: true, leads: Object.values(leads) });
     }
@@ -1768,6 +1778,7 @@ function dailyDigest() {
   const sales = rows.filter((r) => r.action === "sold");
   const interest = rows.filter((r) => r.action === "interest");
   const restock = rows.filter((r) => r.action === "restock");
+  const followups = rows.filter((r) => r.action === "lead_followup");
   const receipts = sheetRows_(ss, "RECEIPTS").filter((r) =>
     String(r.date).indexOf(today) === 0
   );
@@ -1801,6 +1812,11 @@ function dailyDigest() {
     interest.length +
     "\nRestocks: " +
     restock.length +
+    "\nFollow-up updates: " +
+    followups.length +
+    (followups.length
+      ? "\n" + followups.slice(-5).map((r) => "  " + r.model + " EU " + r.size + " — " + ((/(?:^|;\s*)status=([a-z]+)/i.exec(String(r.note || "")) || [])[1] || "updated")).join("\n")
+      : "") +
     "\n\n" + pettyCash +
     "\n\n" + compliance +
     "\n\n" + marketBrief +
