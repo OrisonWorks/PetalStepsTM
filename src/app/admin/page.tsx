@@ -15,6 +15,7 @@ import { PettyCashPanel } from "@/components/PettyCashPanel";
 import { RecordsPanel } from "@/components/RecordsPanel";
 import { AdminAssistantPanel } from "@/components/AdminAssistantPanel";
 import { AdminAssistantBubble } from "@/components/AdminAssistantBubble";
+import { CampaignSandboxPanel } from "@/components/CampaignSandboxPanel";
 
 const CATEGORIES = ["matte", "glossy", "statement", "red-bottom"] as const;
 
@@ -2382,7 +2383,7 @@ export default function AdminPage() {
   const [stockFilter, setStockFilter] = useState<"all" | "low" | "out" | "hidden" | "matte" | "glossy" | "statement" | "red-bottom">("all");
   const [stockSearch, setStockSearch] = useState("");
   const [adminSearch, setAdminSearch] = useState("");
-  const [view, setView] = useState<"dashboard" | "stock" | "analytics" | "reports" | "records" | "compliance" | "petty-cash" | "digest" | "assistant" | "add" | "list" | "newsletter" | "leads" | "activity">("dashboard");
+  const [view, setView] = useState<"dashboard" | "stock" | "analytics" | "reports" | "records" | "compliance" | "petty-cash" | "digest" | "assistant" | "sandbox" | "add" | "list" | "newsletter" | "leads" | "activity">("dashboard");
   const analytics = useAnalytics();
 
   const loadProducts = useCallback(async () => {
@@ -2617,7 +2618,7 @@ export default function AdminPage() {
         </button>
       </div>
       <nav aria-label="Admin sections" className="sticky top-2 z-20 mt-4 flex gap-2 overflow-x-auto rounded-2xl border border-rose-100 bg-white/90 p-2 shadow-sm backdrop-blur">
-        {(["dashboard", "stock", "analytics", "add", "reports", "records", "compliance", "petty-cash", "digest", "assistant", "list", "newsletter", "leads", "activity"] as const).map((v) => (
+        {(["dashboard", "stock", "analytics", "add", "reports", "records", "compliance", "petty-cash", "digest", "assistant", "sandbox", "list", "newsletter", "leads", "activity"] as const).map((v) => (
           <button
             key={v}
             type="button"
@@ -2627,7 +2628,7 @@ export default function AdminPage() {
               view === v ? "bg-rose-500 text-white" : "bg-stone-100 text-stone-600 hover:bg-stone-200"
             }`}
           >
-            {v === "add" ? "add style" : v === "list" ? "mailing list" : v === "petty-cash" ? "petty cash" : v}
+            {v === "add" ? "add style" : v === "list" ? "mailing list" : v === "petty-cash" ? "petty cash" : v === "sandbox" ? "campaign sandbox" : v}
           </button>
         ))}
       </nav>
@@ -2657,7 +2658,7 @@ export default function AdminPage() {
               </button>
             ))}
             <p className="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-stone-400">Jump to</p>
-            {(["records", "compliance", "petty-cash", "reports", "digest", "assistant"] as const).filter((v) => v.replace("-", " ").includes(adminSearch.trim().toLowerCase())).map((v) => (
+            {(["records", "compliance", "petty-cash", "reports", "digest", "assistant", "sandbox"] as const).filter((v) => v.replace("-", " ").includes(adminSearch.trim().toLowerCase())).map((v) => (
               <button key={v} type="button" onClick={() => { setAdminSearch(""); setView(v); }} className="block w-full rounded-lg px-2 py-2 text-left text-sm capitalize hover:bg-rose-50">
                 Open {v.replace("-", " ")} →
               </button>
@@ -2697,6 +2698,7 @@ export default function AdminPage() {
       {view === "petty-cash" && <div className="mt-6"><PettyCashPanel /></div>}
       {view === "digest" && <div className="mt-6"><DigestPanel /></div>}
       {view === "assistant" && <div className="mt-6"><AdminAssistantPanel /></div>}
+      {view === "sandbox" && <div className="mt-6"><CampaignSandboxPanel products={products} /></div>}
       {view === "list" && <div className="mt-6"><SubscribersPanel /></div>}
       {view === "newsletter" && <div className="mt-6"><NewsletterPanel products={products} /></div>}
       {view === "leads" && <div className="mt-6"><LeadsPanel products={products} /></div>}
