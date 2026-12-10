@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { Product } from "@/lib/products";
 
-type Shot = { sku: string; caption: string; camera: string; duration: number };
+type Shot = { sku: string; caption: string; camera: string; duration: number | "" };
 
 export function CampaignSandboxPanel({ products }: { products: Product[] }) {
   const [title, setTitle] = useState("A little something new");
@@ -27,7 +27,9 @@ export function CampaignSandboxPanel({ products }: { products: Product[] }) {
   const updateShot = (sku: string, field: keyof Omit<Shot, "sku">, value: string) => {
     setShots((rows) => rows.map((shot) => shot.sku === sku ? {
       ...shot,
-      [field]: field === "duration" ? Math.min(15, Math.max(2, Number(value) || 4)) : value,
+      [field]: field === "duration"
+        ? value === "" ? "" : Math.min(15, Math.max(2, Number(value) || 4))
+        : value,
     } : shot));
   };
   const buildLink = async () => {
@@ -104,6 +106,9 @@ export function CampaignSandboxPanel({ products }: { products: Product[] }) {
                           max={15}
                           value={shot.duration}
                           onChange={(e) => updateShot(shot.sku, "duration", e.target.value)}
+                          onBlur={() => {
+                            if (shot.duration === "") updateShot(shot.sku, "duration", "4");
+                          }}
                           aria-label={`Duration for shot ${index + 1}`}
                           className="w-full py-2 text-sm outline-none"
                         />
