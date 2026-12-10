@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { complianceUrgencyDecision, leadPriorityDecision, marketFindingDecision, paymentEvidenceDecision } from "@/lib/decision-models";
 import { OPERATIONS_KNOWLEDGE, relevantOperationsKnowledge } from "@/lib/operations-knowledge";
+import { AdminAssistantVoiceControls } from "@/components/AdminAssistantVoiceControls";
 
 type Snapshot = {
   analytics?: {
@@ -150,6 +151,7 @@ export function AdminAssistantPanel() {
           {loading ? "Reading…" : "Ask"}
         </button>
       </form>
+      <AdminAssistantVoiceControls question={question} result={result} loading={loading} onTranscript={setQuestion} />
       {result && <p className="mt-4 rounded-xl bg-white p-3 text-sm text-stone-700">{result}</p>}
       {result && (
         <div className="mt-3 rounded-xl border border-violet-100 bg-white p-3">
@@ -192,7 +194,7 @@ export function AdminAssistantPanel() {
           {feedbackStatus && <p className="mt-2 text-xs text-stone-500">{feedbackStatus}</p>}
         </div>
       )}
-      <p className="mt-3 text-xs text-stone-400">AI provider integration can be enabled later; write actions will always require explicit confirmation.</p>
+      <p className="mt-3 text-xs text-stone-400">AI provider integration can be enabled later; voice is an optional browser convenience, and write actions will always require explicit confirmation.</p>
       <div className="mt-4 border-t border-violet-100 pt-4">
         <p className="text-xs font-semibold uppercase tracking-wide text-violet-600">Operations knowledge map</p>
         <p className="mt-1 text-xs text-stone-500">Source-grounded rules the Assistant uses for policy answers.</p>
