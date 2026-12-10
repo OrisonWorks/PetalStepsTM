@@ -6,6 +6,7 @@ import type { ClientProduct } from "@/lib/products";
 
 type PlaytestShot = {
   shot: {
+    item: string;
     caption: string;
     camera: string;
     duration: number;
@@ -21,6 +22,32 @@ export function CampaignShotPlaytest({ shots }: { shots: PlaytestShot[] }) {
 
   const move = (direction: -1 | 1) => {
     setActive((index) => (index + direction + shots.length) % shots.length);
+  };
+
+  const downloadManifest = () => {
+    const manifest = {
+      schemaVersion: 1,
+      type: "petal-steps-campaign-shot-manifest",
+      status: "draft",
+      shots: shots.map(({ shot, product }, index) => ({
+        order: index + 1,
+        product: {
+          ref: shot.item,
+          name: product.name,
+          image: product.img,
+        },
+        caption: shot.caption,
+        camera: shot.camera,
+        duration: shot.duration,
+      })),
+    };
+    const blob = new Blob([JSON.stringify(manifest, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "petal-steps-shot-manifest.json";
+    anchor.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -82,8 +109,15 @@ export function CampaignShotPlaytest({ shots }: { shots: PlaytestShot[] }) {
           Next
         </button>
       </div>
+      <button
+        type="button"
+        onClick={downloadManifest}
+        className="mt-3 w-full rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-stone-200 hover:bg-white/10"
+      >
+        Download provider-neutral shot manifest
+      </button>
       <p className="mt-3 text-center text-[10px] text-stone-500" aria-live="polite">
-        Planning preview only · nothing is published or sent
+        Draft manifest only · choose a renderer separately; nothing is published or sent
       </p>
     </section>
   );
