@@ -1,6 +1,7 @@
 - The read-only Admin Assistant now receives explainable decision signals for lead priority, payment-evidence risk, compliance urgency, and Zambia/Lusaka Market Brief relevance; each score includes reasons and confidence and cannot mutate records.
 - Admin can now grade Assistant answers as Correct or Needs correction, with an optional expected-answer note stored as an evaluation-only log event; this feedback does not change operational records or enable Assistant writes.
 - Admin → Campaign Sandbox now creates a mobile-friendly, shareable draft preview from campaign copy and opaque product references; `CAMPAIGN_PREVIEW_SECRET` is required for new links, while legacy SKU links remain readable for compatibility. It is playtest-only and cannot publish, message customers, or mutate live stock.
+- Campaign Sandbox now supports per-shot draft storyboards with editable caption, camera movement, and duration fields; shareable previews use opaque product references and remain draft-only with no publishing, messaging, or stock mutation.
 - Campaign Sandbox now shows the API error and clears any previous preview when link generation fails, so missing `CAMPAIGN_PREVIEW_SECRET` is visible to the Admin instead of appearing successful.
 - Campaign preview query parameters now type the optional `version` field used to distinguish new opaque links from legacy SKU links.
 - Admin Leads now expose a consent-aware, read-only timeline of prior interest taps and follow-up statuses; daily digests include recent style/size follow-up updates without customer contact details.
