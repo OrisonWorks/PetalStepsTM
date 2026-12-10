@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getProducts } from "@/lib/sheet-products";
 import { toClientProduct } from "@/lib/products";
 import { campaignPreviewToken } from "@/lib/campaign-preview";
+import { CampaignShotPlaytest } from "@/components/CampaignShotPlaytest";
 
 type Shot = { item: string; caption: string; camera: string; duration: number };
 type Props = { searchParams: Promise<{ title?: string; message?: string; items?: string; shots?: string; version?: string }> };
@@ -63,21 +64,24 @@ export default async function CampaignPreview({ searchParams }: Props) {
             <p className="rounded-xl bg-stone-50 p-4 text-sm text-stone-500">No live styles were selected for this draft.</p>
           )}
           {storyboard.length > 0 && (
-            <section className="rounded-2xl border border-violet-100 bg-violet-50/60 p-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-violet-700">Draft storyboard</p>
-              <div className="mt-3 space-y-2">
-                {storyboard.map(({ shot, product }, index) => (
-                  <article key={`${shot.item}-${index}`} className="rounded-xl bg-white p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-bold text-stone-700">Shot {index + 1} · {shot.duration}s</p>
-                      <span className="text-[10px] font-semibold text-violet-600">{shot.camera}</span>
-                    </div>
-                    <p className="mt-1 text-sm text-stone-800">{shot.caption}</p>
-                    <p className="mt-1 text-xs text-stone-400">{product.name}</p>
-                  </article>
-                ))}
-              </div>
-            </section>
+            <>
+              <CampaignShotPlaytest shots={storyboard} />
+              <section className="rounded-2xl border border-violet-100 bg-violet-50/60 p-3">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-violet-700">Draft storyboard</p>
+                <div className="mt-3 space-y-2">
+                  {storyboard.map(({ shot, product }, index) => (
+                    <article key={`${shot.item}-${index}`} className="rounded-xl bg-white p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-bold text-stone-700">Shot {index + 1} · {shot.duration}s</p>
+                        <span className="text-[10px] font-semibold text-violet-600">{shot.camera}</span>
+                      </div>
+                      <p className="mt-1 text-sm text-stone-800">{shot.caption}</p>
+                      <p className="mt-1 text-xs text-stone-400">{product.name}</p>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            </>
           )}
           <Link href="/#shop" className="block rounded-xl bg-stone-900 px-4 py-3 text-center text-sm font-semibold text-white">Continue to the live shop</Link>
           <p className="text-center text-xs text-stone-400">Draft preview only · no order or stock change was created.</p>
