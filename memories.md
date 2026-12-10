@@ -4,6 +4,7 @@
 - Campaign Sandbox now supports per-shot draft storyboards with editable caption, camera movement, and duration fields; shareable previews use opaque product references and remain draft-only with no publishing, messaging, or stock mutation.
 - Campaign draft previews now include a mobile visual shot playtest with product imagery and previous/next controls; it remains planning-only and cannot publish, message customers, or change operational records.
 - Admin Assistant now has optional browser voice controls for dictating questions and reading visible answers aloud; no app-side audio is stored, and the Assistant remains read-only with human approval required for any operational action.
+- Campaign visual playtests can now download a versioned provider-neutral JSON shot manifest with opaque product references; it is draft-only and does not call a renderer, publish, message customers, or mutate operations.
 - Campaign Sandbox now shows the API error and clears any previous preview when link generation fails, so missing `CAMPAIGN_PREVIEW_SECRET` is visible to the Admin instead of appearing successful.
 - Campaign preview query parameters now type the optional `version` field used to distinguish new opaque links from legacy SKU links.
 - Admin Leads now expose a consent-aware, read-only timeline of prior interest taps and follow-up statuses; daily digests include recent style/size follow-up updates without customer contact details.
