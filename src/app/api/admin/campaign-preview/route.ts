@@ -27,7 +27,12 @@ export async function POST(req: Request) {
   const selectedItems = selected.length ? selected : publicProducts.slice(0, 4).map((product) => product.sku);
   const items = selectedItems.map(campaignPreviewToken);
   const shots = selectedItems.map((sku, index) => {
-    const source = requestedShots[index] && typeof requestedShots[index] === "object" ? requestedShots[index] : {};
+    const source = requestedShots.find((shot) =>
+      shot &&
+      typeof shot === "object" &&
+      "sku" in shot &&
+      shot.sku === sku
+    ) || (requestedShots[index] && typeof requestedShots[index] === "object" ? requestedShots[index] : {});
     const caption = text(source.caption, 160, false) || publicProducts.find((product) => product.sku === sku)?.name || "Petal Steps style";
     const camera = text(source.camera, 100, false) || "Slow close-up";
     const duration = Math.min(15, Math.max(2, Number(source.duration) || 4));

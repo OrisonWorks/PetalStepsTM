@@ -36,7 +36,7 @@ export function CampaignSandboxPanel({ products }: { products: Product[] }) {
     const response = await fetch("/api/admin/campaign-preview", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, message, skus: picked, shots: shots.map(({ sku, ...shot }) => shot) }),
+      body: JSON.stringify({ title, message, skus: picked, shots }),
     }).catch(() => null);
     const data = await response?.json().catch(() => ({}));
     if (data?.ok && data.previewUrl) {
