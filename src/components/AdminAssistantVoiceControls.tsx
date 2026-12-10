@@ -67,7 +67,7 @@ export function AdminAssistantVoiceControls({
     recognition.current = current;
     current.continuous = false;
     current.interimResults = false;
-    current.lang = "en-ZM";
+    current.lang = navigator.languages?.[0] || navigator.language || "en-US";
     current.onresult = (event) => {
       const transcript = Array.from({ length: event.results.length }, (_, index) => event.results[index][0]?.transcript || "").join(" ").trim();
       if (transcript) onTranscript(transcript);
