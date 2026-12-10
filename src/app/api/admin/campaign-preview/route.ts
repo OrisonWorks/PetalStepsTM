@@ -19,16 +19,25 @@ export async function POST(req: Request) {
   const skus: string[] = Array.isArray(body.skus)
     ? body.skus.filter((sku: unknown): sku is string => typeof sku === "string").map((sku: string) => sku.trim()).slice(0, 4)
     : [];
+  const requestedShots = Array.isArray(body.shots) ? body.shots.slice(0, 4) : [];
   const { products } = await getProducts(true);
   const publicProducts = products.filter((product) => !product.hidden && Object.values(product.stock).some((count) => count > 0));
   const allowed = new Set(publicProducts.map((product) => product.sku));
   const selected = skus.filter((sku: string) => allowed.has(sku));
-  const items = (selected.length ? selected : publicProducts.slice(0, 4).map((product) => product.sku))
-    .map(campaignPreviewToken);
+  const selectedItems = selected.length ? selected : publicProducts.slice(0, 4).map((product) => product.sku);
+  const items = selectedItems.map(campaignPreviewToken);
+  const shots = selectedItems.map((sku, index) => {
+    const source = requestedShots[index] && typeof requestedShots[index] === "object" ? requestedShots[index] : {};
+    const caption = text(source.caption, 160, false) || publicProducts.find((product) => product.sku === sku)?.name || "Petal Steps style";
+    const camera = text(source.camera, 100, false) || "Slow close-up";
+    const duration = Math.min(15, Math.max(2, Number(source.duration) || 4));
+    return { item: campaignPreviewToken(sku), caption, camera, duration };
+  });
   const url = new URL("/preview/campaign", req.url);
   url.searchParams.set("title", title);
   url.searchParams.set("message", message);
   url.searchParams.set("items", items.join(","));
+  url.searchParams.set("shots", JSON.stringify(shots));
   url.searchParams.set("version", "2");
   return NextResponse.json({ ok: true, previewUrl: url.toString() });
 }
